@@ -2,9 +2,9 @@
 //   node games/castle/build.js && ND_CDP=9542 ND_PROFILE=edge-profile-castle2 ND_HTTP=5642 ND_SERVE=../castle/dist ND_PATH=preview.html ND_READY='!!window.__castle' ND_BOT=none node games/dash/playtest/shoot.js games/castle/playtest/crew.js
 // The page hosts a crew game; a second copy of the game in a frame (a friend's phone, held sideways) joins with the
 // room code over the same-browser link, which carries exactly the messages the internet link carries. Checks: the
-// lobby shows both, with the weapon each picked; the host's map and difficulty reach the friend; the game starts on
+// lobby shows both, with the weapon each picked; each picks a look (a rainbow dino, a red Getty) and the other sees it; the host's map and difficulty reach the friend; the game starts on
 // both; the friend walks and the host sees it; the friend builds a tower with its own coins and both see it; the
-// friend starts round 1; the friend's copy shows the zombies the host has; after the round the friend upgrades its
+// friend turns blue from its pause screen mid-game and the host sees it; the friend starts round 1; the friend's copy shows the zombies the host has; after the round the friend upgrades its
 // tower and changes its aim; the host's computer player plays on; the friend leaves and the crew is one again.
 const C = 'window.__castle', F = "document.getElementById('friend').contentWindow.__castle", FD = "document.getElementById('friend').contentDocument";
 const until = (expr, ms) => ({ waitFor: expr, timeout: ms || 60000 });
@@ -28,11 +28,21 @@ module.exports = [
   { eval: `(() => { ${FD}.querySelector('#lobbyWeapon [data-lweapon="lightning"]').click(); document.getElementById('pickNext').click(); document.querySelector('#lobbyDiff [data-ldiff="easy"]').click(); return document.getElementById('pickName').textContent; })()` },
   { sleep: 600 },
   check(`/⚡/.test(document.getElementById('crewList').textContent)`, 'host sees the friend now has lightning'),
+  // looks: the friend becomes a rainbow dino, the host a red Getty
+  { eval: `(() => { ${FD}.querySelector('#lobbyLook [data-skin="dino"]').click(); ${FD}.querySelector('#lobbyLook [data-colour="rainbow"]').click(); document.querySelector('#lobbyLook [data-skin="getty"]').click(); document.querySelector('#lobbyLook [data-colour="e9524a"]').click(); return 'looks'; })()` },
+  { sleep: 600 },
+  check(`(() => { const f = ${C}.G.crew.find((c) => c.id !== 'host'); return f.skin === 'dino' && f.color === 'rainbow'; })()`, 'host has the friend as a rainbow dino'),
+  check(`(() => { const h = ${F}.G.crew.find((c) => c.id === 'host'); return h.skin === 'getty' && h.color === 'e9524a'; })()`, 'friend has the host as a red Getty'),
+  check(`/🦖/.test(document.getElementById('crewList').textContent) && /🧍/.test(${FD}.getElementById('crewList').textContent)`, 'both lobbies show the skins'),
   check(`${FD}.getElementById('pickName').textContent === document.getElementById('pickName').textContent`, 'friend sees the map'),
   { shot: 'cc-c01-lobby' },
   { eval: `${C}.startCrew()` },
   until(`${C}.state().mode === 'host' && ${F}.state().mode === 'client'`, 40000), { sleep: 1500 },
   check(`${F}.state().map === 'bridges' && ${F}.state().diff === 'easy' && ${C}.G.s.players.find((p) => p.id !== 'host').weapon === 'lightning'`, 'both on Twin Bridges, Easy; the friend has lightning'),
+  // in the game the friend opens pause and turns blue: the host sees it
+  { eval: `(() => { const fw = document.getElementById('friend').contentWindow; fw.document.getElementById('pauseBtn') ? fw.document.getElementById('pauseBtn').click() : 0; const box = ${FD}.querySelector('#pauseLook'); box.querySelector('[data-colour="4a90e2"]').click(); ${FD}.getElementById('resumeBtn').click(); return box.querySelectorAll('.swatch').length; })()` },
+  { sleep: 600 },
+  check(`${C}.G.crew.find((c) => c.id !== 'host').color === '4a90e2'`, 'host sees the friend turn blue in the game'),
   check(`${F}.state().coins > 0 && ${F}.state().coins === ${C}.G.s.players.find((p) => p.id !== 'host').coins`, 'the friend has its own coins'),
   { shot: 'cc-c02-started' },
   // the friend walks east for a second (the way is clear there): the host sees it

@@ -138,6 +138,11 @@ body.menu #hud, body.menu #banner, body.menu #controls, body.menu #tray, body.me
 .choice.on { background: var(--sun); border-color: var(--sun-deep); box-shadow: 0 3px 0 var(--sun-deep); color: var(--sun-ink); }
 .choice.on small { color: var(--sun-ink); }
 .wtip { margin: 0; font-weight: 700; color: var(--ink-soft); }
+/* the look picker: skins as choices, then colour swatches (the one picked has a ring) */
+.look { display: grid; gap: 8px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.swatch { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--card); box-shadow: 0 0 0 2px var(--line); cursor: pointer; padding: 0; font: 1rem/1 var(--emoji); }
+.swatch.on { box-shadow: 0 0 0 4px var(--sun-deep); transform: scale(1.08); }
 .code { font: 700 3rem/1 var(--font-display); letter-spacing: .25em; padding: 10px 18px; border-radius: 18px; background: var(--card-2); border: 3px dashed var(--line); display: inline-block; }
 .codein { font: 700 2rem/1 var(--font-display); letter-spacing: .3em; text-transform: uppercase; text-align: center; width: 7.2em; padding: 10px; border-radius: 16px; border: 3px solid var(--line); background: var(--card-2); color: var(--ink); }
 .namein { font: 700 1.1rem/1 var(--font-body); padding: 10px 14px; border-radius: 14px; border: 3px solid var(--line); background: var(--card-2); color: var(--ink); width: 12em; text-align: center; }
@@ -272,6 +277,7 @@ body.menu #hud, body.menu #banner, body.menu #controls, body.menu #tray, body.me
       <div><p class="seg-title">How hard?</p><div class="choices" id="diffPick"></div></div>
       <div><p class="seg-title">Your weapon (it levels up as you fight)</p><div class="choices" id="weaponPick"></div></div>
       <p class="wtip" id="weaponTip"></p>
+      <div><p class="seg-title">Your look</p><div class="look" id="lookPick"></div></div>
       <div class="row"><button class="btn sun big" id="setupGo">Defend!</button></div>
       <div class="row"><button class="btn sun" id="setupCont" hidden>Carry on</button><button class="btn" id="setupBack">Back</button></div>
     </div>
@@ -295,6 +301,7 @@ body.menu #hud, body.menu #banner, body.menu #controls, body.menu #tray, body.me
       <div class="picker" id="lobbyPicker"><button class="btn" id="pickPrev" aria-label="Previous map">◀</button><b id="pickName">Meadow Loop</b><button class="btn" id="pickNext" aria-label="Next map">▶</button></div>
       <div class="choices" id="lobbyDiff"></div>
       <div><p class="seg-title">Your weapon</p><div class="choices" id="lobbyWeapon"></div></div>
+      <div><p class="seg-title">Your look</p><div class="look" id="lobbyLook"></div></div>
       <p class="status" id="lobbyStatus" aria-live="polite"></p>
       <div class="row"><button class="btn sun big" id="lobbyStart">Start</button><button class="btn sun" id="lobbyCont" hidden>Carry on</button><button class="btn" id="lobbyLeave">Leave</button></div>
     </div>
@@ -304,6 +311,7 @@ body.menu #hud, body.menu #banner, body.menu #controls, body.menu #tray, body.me
       <h2>Paused</h2>
       <p id="pauseInfo"></p>
       <div class="row"><button class="btn sun big" id="resumeBtn">Keep playing</button></div>
+      <div><p class="seg-title">Your look</p><div class="look" id="pauseLook"></div></div>
       <div class="row"><button class="btn" id="pauseBook">📖 Zombie book</button><button class="btn" id="restartBtn">Start the map again</button><button class="btn" id="quitBtn">Save and leave</button></div>
     </div>
   </section>
@@ -389,6 +397,9 @@ if (rec.settings.auto == null) rec.settings.auto = true;
 if (rec.settings.autoStart == null) rec.settings.autoStart = true;
 if (!rec.settings.quality) rec.settings.quality = 'auto';
 if (!CC.WEAPONS[rec.weapon]) rec.weapon = 'blaster';
+// the player's look: a skin (crew, dino, Getty) and a colour ('' for the skin's own, a palette hex or 'rainbow')
+if (!CCView.SKINS[rec.skin]) rec.skin = 'crew';
+if (typeof rec.color !== 'string' || (rec.color && !CCView.okColour(rec.color))) rec.color = '';
 if (!CC.DIFFS[rec.diff]) rec.diff = 'medium';
 function totals() {
   let done = 0, stars = 0, best = 0;
@@ -456,7 +467,7 @@ function freshState(mapId, diff, crew, saved) {
 function startGame(mode, opts) {
   G.mapId = opts.mapId; G.diff = opts.diff; G.mode = mode; G.over = false; G.paused = false; G.acc = 0; G.tick = 0; G.prev.clear(); G.pending = []; G.remote = {};
   G.build = null; G.sel = 0; G.queued = {}; G.speed = 1; G.snapT = 0;
-  G.crew = opts.crew || [{ id: 'me', name: playerName(), slot: 0, weapon: rec.weapon }];
+  G.crew = opts.crew || [meEntry('me')];
   rec.last = opts.mapId; writeRecords();
   if (mode === 'client') {
     const map = CC.makeMap(mapDef(opts.mapId));
@@ -600,7 +611,7 @@ function worldNow(now) {
     const s = G.s, a = Math.min(1, G.acc / CC.TICK);
     return {
       local: G.me, selected: G.sel,
-      players: s.players.map((p) => ({ id: p.id, slot: p.slot, name: p.name, x: p.x, z: p.z, rot: p.rot, hp: p.hp, weapon: p.weapon, wlvl: p.wlvl, tier: p.st.tier, down: p.down, act: p.actT > 0 ? p.act : '', moving: p.moving || (p.id !== G.me && remoteMoving(p)) })),
+      players: s.players.map((p) => ({ id: p.id, slot: p.slot, name: p.name, skin: crewInfo(p.id).skin, color: crewInfo(p.id).color, x: p.x, z: p.z, rot: p.rot, hp: p.hp, weapon: p.weapon, wlvl: p.wlvl, tier: p.st.tier, down: p.down, act: p.actT > 0 ? p.act : '', moving: p.moving || (p.id !== G.me && remoteMoving(p)) })),
       zombies: s.zombies.map((zb) => { const q = G.prev.get(zb.id); return { id: zb.id, type: zb.type, x: q ? q[0] + (zb.x - q[0]) * a : zb.x, z: q ? q[1] + (zb.z - q[1]) * a : zb.z, rot: zb.rot, hpPct: zb.hp / zb.max * 100, flags: CC.zFlags(zb) }; }),
       towers: s.towers.map((t) => ({ id: t.id, type: t.type, tx: t.tx, tz: t.tz, a: t.a, b: t.b, rot: t.rot, stun: t.stun > 0, hp: t.hp, max: t.st.kind === 'wall' ? t.st.hp : t.st.kind === 'trap' ? t.st.spikes : 0, spikes: t.spikes, mode: t.mode }))
     };
@@ -619,8 +630,8 @@ function worldNow(now) {
   if (a) for (const q of a.s.p) pmap.set(q[0], q);
   if (b) for (const q of b.s.p) {
     const info = crewInfo(q[0]), o = pmap.get(q[0]) || q, tier = Math.min(4, Math.floor(q[9] / 5));
-    if (q[0] === G.me) { const me = G.meP; players.push({ id: q[0], slot: info.slot, name: info.name, x: me.x, z: me.z, rot: q[6] === 'fire' ? q[3] : me.rot, hp: q[4], weapon: q[11], wlvl: q[9], tier: tier, down: q[5], act: q[6], moving: me.moving }); }
-    else players.push({ id: q[0], slot: info.slot, name: info.name, x: o[1] + (q[1] - o[1]) * k, z: o[2] + (q[2] - o[2]) * k, rot: q[3], hp: q[4], weapon: q[11], wlvl: q[9], tier: tier, down: q[5], act: q[6], moving: Math.hypot(q[1] - o[1], q[2] - o[2]) > 0.02 });
+    if (q[0] === G.me) { const me = G.meP; players.push({ id: q[0], slot: info.slot, name: info.name, skin: info.skin, color: info.color, x: me.x, z: me.z, rot: q[6] === 'fire' ? q[3] : me.rot, hp: q[4], weapon: q[11], wlvl: q[9], tier: tier, down: q[5], act: q[6], moving: me.moving }); }
+    else players.push({ id: q[0], slot: info.slot, name: info.name, skin: info.skin, color: info.color, x: o[1] + (q[1] - o[1]) * k, z: o[2] + (q[2] - o[2]) * k, rot: q[3], hp: q[4], weapon: q[11], wlvl: q[9], tier: tier, down: q[5], act: q[6], moving: Math.hypot(q[1] - o[1], q[2] - o[2]) > 0.02 });
   }
   return { local: G.me, selected: G.sel, players: players, zombies: zs, towers: Array.from(G.mirror.towers.values()) };
 }
@@ -762,7 +773,7 @@ function updateHud(force) {
   const crewKey = v.players.map((p) => p.id + ':' + Math.round(p.hp / 10) + ':' + (p.down > 0 ? 1 : 0) + ':' + p.wlvl).join('|');
   if (G.crew.length > 1 && hudCache.crew !== crewKey) {
     hudCache.crew = crewKey;
-    $('#crewHud').innerHTML = v.players.map((p) => { const c = G.crew.find((q) => q.id === p.id) || { name: '?', slot: 0 }; return '<span><i style="background:' + crewColour(c.slot) + '"></i>' + escapeHtml(c.name) + ' ' + CC.WEAPONS[p.weapon].icon + p.wlvl + (p.down > 0 ? ' 💫' : '<u><em style="width:' + Math.max(0, p.hp) + '%"></em></u>') + '</span>'; }).join('');
+    $('#crewHud').innerHTML = v.players.map((p) => { const c = G.crew.find((q) => q.id === p.id) || { name: '?', slot: 0 }; return '<span><i style="background:' + crewColour(c) + '"></i>' + escapeHtml(c.name) + ' ' + CC.WEAPONS[p.weapon].icon + p.wlvl + (p.down > 0 ? ' 💫' : '<u><em style="width:' + Math.max(0, p.hp) + '%"></em></u>') + '</span>'; }).join('');
   } else if (G.crew.length <= 1 && hudCache.crew !== '') { hudCache.crew = ''; $('#crewHud').innerHTML = ''; }
   // the start button and the banner between rounds
   const waiting = v.wave[0] === 'wait' && !G.over;
@@ -1102,6 +1113,26 @@ function openBook(from) {
   Sound.sfx.click();
 }
 function closeBook() { if (G.bookFrom === 'pause' && G.mode !== 'menu') showScreen('pause'); else goHome(); Sound.sfx.click(); }
+// the look picker: the skins, then a swatch for the skin's own colour, the palette and a rainbow (its colour keeps
+// changing as you play)
+function renderLook(box) {
+  const me = G.crew.find((c) => c.id === G.me), slot = me ? me.slot : 0, sk = rec.skin;
+  const sw = (c, label) => '<button class="swatch' + (c === rec.color ? ' on' : '') + '" data-colour="' + c + '" style="background:' + CCView.lookCss({ slot: slot, skin: sk, color: c }) + '" aria-label="' + label + '" title="' + label + '"></button>';
+  box.innerHTML = '<div class="choices">' + CCView.SKIN_ORDER.map((k) => '<button class="choice' + (k === sk ? ' on' : '') + '" data-skin="' + k + '"><i aria-hidden="true">' + CCView.SKINS[k].icon + '</i><b>' + CCView.SKINS[k].name + '</b></button>').join('') + '</div>' +
+    '<div class="swatches">' + sw('', 'Its own colour') + CCView.PALETTE.map((c) => sw(c, 'Colour #' + c)).join('') + sw('rainbow', 'Rainbow: the colour keeps changing') + '</div>';
+}
+function setLook(skin, color) {
+  rec.skin = goodSkin(skin, rec.skin); rec.color = goodColour(color, rec.color); writeRecords();
+  const c = G.crew.find((q) => q.id === G.me); if (c) { c.skin = rec.skin; c.color = rec.color; }
+  if (G.lobbyRole === 'host' || G.mode === 'host') lobbyBroadcast(); else if (G.lobbyRole === 'client' || G.mode === 'client') CCNet.send({ t: 'look', skin: rec.skin, color: rec.color });
+  for (const id of ['lookPick', 'lobbyLook', 'pauseLook']) { const b = $('#' + id); if (b.offsetParent !== null) renderLook(b); }
+  if (G.mode === 'menu' && G.lobbyRole) renderLobby();
+  Sound.sfx.click();
+}
+for (const id of ['lookPick', 'lobbyLook', 'pauseLook']) $('#' + id).addEventListener('click', (e) => {
+  const b = e.target.closest('[data-skin], [data-colour]'); if (!b) return;
+  if (b.dataset.skin) setLook(b.dataset.skin, rec.color); else setLook(rec.skin, b.dataset.colour);
+});
 // a map's setup: how hard, which weapon, start or carry on
 function setup(id) {
   G.setupMap = id;
@@ -1111,6 +1142,7 @@ function setup(id) {
   choiceButtons($('#diffPick'), diffItems(), rec.diff, 'diff');
   choiceButtons($('#weaponPick'), weaponItems(), rec.weapon, 'weapon');
   $('#weaponTip').textContent = weaponTip(rec.weapon);
+  renderLook($('#lookPick'));
   const cont = sv && !sv.crew && !(sv.lives <= 0);
   $('#setupCont').hidden = !cont;
   if (cont) $('#setupCont').textContent = 'Carry on: round ' + (sv.round + 1) + ' (' + CC.DIFFS[sv.diff].name + ', ' + CC.WEAPONS[(sv.players[0] || {}).weapon || 'blaster'].icon + ')';
@@ -1121,7 +1153,7 @@ async function goPlay(id, carryOn) {
   if (!(await ensureView())) return;
   Sound.init();
   const sv = carryOn ? rec.saves[id] : null;
-  startGame('solo', { mapId: id, diff: sv ? sv.diff : rec.diff, crew: [{ id: 'me', name: playerName(), slot: 0, weapon: rec.weapon }], save: sv });
+  startGame('solo', { mapId: id, diff: sv ? sv.diff : rec.diff, crew: [meEntry('me')], save: sv });
 }
 function pause() {
   if (G.mode === 'menu' || G.over) return;
@@ -1129,6 +1161,7 @@ function pause() {
   const v = view();
   $('#pauseInfo').textContent = mapDef(G.mapId).name + ', ' + CC.DIFFS[G.diff].name + ': round ' + Math.max(1, v.round) + ', ' + v.lives + ' lives.' + (G.mode === 'solo' ? ' Leaving saves the game as it was when the last round ended.' : ' The game keeps going for your crew!');
   $('#restartBtn').hidden = G.mode === 'client';
+  renderLook($('#pauseLook'));
   $('#quitBtn').textContent = G.mode === 'client' ? 'Leave the game' : 'Save and leave';
   showScreen('pause');
 }
@@ -1173,7 +1206,7 @@ function retryRound() {
   const sv = rec.saves[G.mapId];
   if (!sv) return;
   if (G.mode === 'host') { const s = freshState(G.mapId, sv.diff, G.crew, sv); CCNet.broadcast({ t: 'start', map: G.mapId, diff: sv.diff, crew: G.crew, full: CC.fullState(s) }); startGame('host', { mapId: G.mapId, diff: sv.diff, crew: G.crew, state: s }); }
-  else startGame('solo', { mapId: G.mapId, diff: sv.diff, crew: [{ id: 'me', name: playerName(), slot: 0, weapon: rec.weapon }], save: sv });
+  else startGame('solo', { mapId: G.mapId, diff: sv.diff, crew: [meEntry('me')], save: sv });
 }
 
 /* ================= playing with friends ================= */
@@ -1182,20 +1215,24 @@ function crewScreen() {
   $('#crewStatus').textContent = ''; $('#crewStatus').classList.remove('bad');
   showScreen('crew');
 }
+// this player as a crew member: name, slot, weapon and look
+function meEntry(id) { return { id: id, name: playerName(), slot: 0, weapon: rec.weapon, skin: rec.skin, color: rec.color }; }
+const goodSkin = (k, was) => (CCView.SKINS[k] ? k : was || 'crew');
+const goodColour = (c, was) => (c === '' || CCView.okColour(c) ? c : was || '');
 function saveName() { const v = $('#nameIn').value.trim().slice(0, 10); rec.name = v || rec.name || 'Player'; writeRecords(); }
-const crewColour = (slot) => '#' + CCView.CREW[slot % 4].shirt.toString(16).padStart(6, '0');
+const crewColour = (c) => CCView.lookCss(c);
 async function hostGame(local) {
   saveName();
   status('Opening a room…');
   try {
-    G.me = 'host'; G.crew = [{ id: 'host', name: playerName(), slot: 0, weapon: rec.weapon }];
+    G.me = 'host'; G.crew = [meEntry('host')];
     G.lobbyMap = rec.last && mapDef(rec.last) ? rec.last : 'meadow'; G.lobbyDiff = rec.diff;
     const r = await CCNet.host({ local: local }, {
       join: (id, hello) => {
         const used = new Set(G.crew.map((c) => c.slot));
         if (G.crew.length >= 4) { CCNet.sendTo(id, { t: 'full' }); CCNet.drop(id); return; }
         let slot = 1; while (used.has(slot)) slot++;
-        const c = { id: id, name: String((hello && hello.name) || 'Friend').slice(0, 10), slot: slot, weapon: CC.WEAPONS[hello && hello.weapon] ? hello.weapon : 'blaster' };
+        const c = { id: id, name: String((hello && hello.name) || 'Friend').slice(0, 10), slot: slot, weapon: CC.WEAPONS[hello && hello.weapon] ? hello.weapon : 'blaster', skin: goodSkin(hello && hello.skin), color: goodColour(hello && hello.color) };
         G.crew.push(c);
         CCNet.sendTo(id, { t: 'welcome', you: id, crew: G.crew, map: G.lobbyMap, diff: G.lobbyDiff, host: playerName() });
         if (G.mode === 'host' && G.s) {
@@ -1223,6 +1260,10 @@ async function hostGame(local) {
         } else if (d.t === 'weapon' && CC.WEAPONS[d.w]) {
           const c = G.crew.find((q) => q.id === id);
           if (c && G.mode === 'menu') { c.weapon = d.w; lobbyBroadcast(); }
+        } else if (d.t === 'look') {
+          // a new skin or colour: any time, in the lobby or the game
+          const c = G.crew.find((q) => q.id === id);
+          if (c) { c.skin = goodSkin(d.skin, c.skin); c.color = goodColour(d.color, c.color); lobbyBroadcast(); }
         }
       }
     });
@@ -1241,7 +1282,7 @@ async function joinGame(code, local) {
   if (!/^[A-Z]{4}$/.test(code)) { status('Type the 4-letter code from the host.', true); return; }
   status('Joining ' + code + '…');
   try {
-    const r = await CCNet.join(code, { local: local, hello: { name: playerName(), weapon: rec.weapon } }, {
+    const r = await CCNet.join(code, { local: local, hello: { name: playerName(), weapon: rec.weapon, skin: rec.skin, color: rec.color } }, {
       msg: (d) => clientMsg(d),
       lost: () => { if (G.mode !== 'menu' || G.lobbyRole === 'client') { toast('The host left the game.', 'oops', 3000); G.lobbyRole = ''; goHome(); } }
     });
@@ -1275,13 +1316,14 @@ function renderLobby() {
   $('#lobbyTitle').textContent = host ? 'Your crew' : 'Crew of ' + (G.hostName || 'the host');
   $('#lobbyCodeLead').textContent = host ? 'Tell your crew this code:' : 'You joined:';
   $('#lobbyCode').textContent = G.code || '----';
-  $('#crewList').innerHTML = G.crew.map((c) => '<div><i style="background:' + crewColour(c.slot) + '"></i>' + escapeHtml(c.name) + ' <em aria-label="' + CC.WEAPONS[c.weapon || 'blaster'].name + '">' + CC.WEAPONS[c.weapon || 'blaster'].icon + '</em><small>' + (c.slot === 0 ? 'host' : c.id === G.me ? 'you' : '') + '</small></div>').join('');
+  $('#crewList').innerHTML = G.crew.map((c) => '<div><i style="background:' + crewColour(c) + '"></i>' + CCView.SKINS[goodSkin(c.skin)].icon + ' ' + escapeHtml(c.name) + ' <em aria-label="' + CC.WEAPONS[c.weapon || 'blaster'].name + '">' + CC.WEAPONS[c.weapon || 'blaster'].icon + '</em><small>' + (c.slot === 0 ? 'host' : c.id === G.me ? 'you' : '') + '</small></div>').join('');
   $('#pickName').textContent = d.name + ' (' + d.tier + ')';
   $('#pickPrev').hidden = $('#pickNext').hidden = !host;
   choiceButtons($('#lobbyDiff'), diffItems(), G.lobbyDiff || 'medium', 'ldiff');
   $$('#lobbyDiff .choice').forEach((b) => { b.disabled = !host; });
   const mine = (G.crew.find((c) => c.id === G.me) || {}).weapon || rec.weapon;
   choiceButtons($('#lobbyWeapon'), weaponItems(), mine, 'lweapon');
+  renderLook($('#lobbyLook'));
   $('#lobbyStart').hidden = !host;
   const sv = rec.saves[G.lobbyMap];
   $('#lobbyCont').hidden = !host || !sv || sv.lives <= 0;
@@ -1338,7 +1380,7 @@ $('#lobbyLeave').addEventListener('click', () => { CCNet.close(); G.lobbyRole = 
 $('#resumeBtn').addEventListener('click', resume);
 $('#restartBtn').addEventListener('click', () => {
   if (G.mode === 'host') { const s = freshState(G.mapId, G.diff, G.crew, null); CCNet.broadcast({ t: 'start', map: G.mapId, diff: G.diff, crew: G.crew, full: CC.fullState(s) }); startGame('host', { mapId: G.mapId, diff: G.diff, crew: G.crew, state: s }); }
-  else startGame('solo', { mapId: G.mapId, diff: G.diff, crew: [{ id: 'me', name: playerName(), slot: 0, weapon: rec.weapon }] });
+  else startGame('solo', { mapId: G.mapId, diff: G.diff, crew: [meEntry('me')] });
 });
 $('#quitBtn').addEventListener('click', () => { if (G.mode === 'host' || G.mode === 'client') { CCNet.close(); G.lobbyRole = ''; } goHome(); });
 $('#resMore').addEventListener('click', keepGoing);
@@ -1393,7 +1435,7 @@ window.__castle = {
   play: async (id, diff, weapon, bot) => {
     if (!(await ensureView())) return 'no 3D';
     if (diff) rec.diff = diff; if (weapon) rec.weapon = weapon;
-    startGame('solo', { mapId: id || 'meadow', diff: rec.diff, crew: [{ id: 'me', name: playerName(), slot: 0, weapon: rec.weapon }] });
+    startGame('solo', { mapId: id || 'meadow', diff: rec.diff, crew: [meEntry('me')] });
     if (bot) G.bot = CCBot.make(bot === true ? {} : bot);
     return G.mode;
   },

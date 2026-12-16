@@ -63,6 +63,13 @@ const CC = (function () {
         { name: 'Combo Punch', desc: 'Faster punches, and every third one stuns.', mods: { rate: 1.4, combo: 3, stun: 0.6 } },
         { name: 'Thunder Fist', desc: 'Every third punch also sends lightning jumping to two more zombies.', mods: { zap: 2, dmg: 1.2 } },
         { name: 'Mega Punch', desc: 'Giant punches that hit everything around you.', mods: { arc: 360, range: 1.5, dmg: 1.35 } }] },
+    // a red sword: wide slashes up close, and every third slash throws a red crescent wave that flies on through the
+    // zombies behind (wave: every wave-th slash; waves: how many, fanned out; spin: the wave slash goes all around)
+    sword: { name: 'Red Sword', icon: '🗡️', kind: 'melee', type: 'phys', dmg: 7, rate: 1.8, range: 1.6, arc: 150, knock: 0.2, wave: 3, waves: 1, waveRange: 6, tip: 'A red sword: wide slashes up close, and every third slash throws a red crescent wave that cuts through a line of zombies.',
+      tiers: [{ name: 'Sharp Edge', desc: 'Sharper slashes, and the waves go through more zombies.', mods: { dmg: 1.4, wavePierce: 3 } },
+        { name: 'Twin Crescent', desc: 'Every second slash throws two crescent waves.', mods: { wave: 2, waves: 2 } },
+        { name: 'Flame Blade', desc: 'The blade burns: slashes and waves set zombies on fire.', mods: { burnDps: 4, burnT: 2.5, dmg: 1.2 } },
+        { name: 'Dragon Spin', desc: 'The wave slash becomes a spin that throws eight crescent waves all around you.', mods: { spin: true, dmg: 1.3 } }] },
     hammer: { name: 'Hammer', icon: '🔨', kind: 'melee', type: 'phys', dmg: 9.6, rate: 1.2, range: 1.7, arc: 130, knock: 0.6, tip: 'Big hits up close. Knocks zombies back and chops trees fast.',
       tiers: [{ name: 'Iron Hammer', desc: 'Hits much harder.', mods: { dmg: 1.6 } },
         { name: 'Shockwave', desc: 'Hits all around you and knocks zombies further.', mods: { arc: 360, knock: 1.6 } },
@@ -99,7 +106,7 @@ const CC = (function () {
         { name: 'Storm Staff', desc: 'Faster zaps that jump further.', mods: { rate: 1.4, jumps: 3, jumpRange: 1.3 } },
         { name: 'Thunder God', desc: 'Zaps hit twice as hard and slow zombies.', mods: { dmg: 2, slowF: 0.35, slowT: 1 } }] }
   };
-  const WEAPON_ORDER = ['blaster', 'punch', 'hammer', 'scatter', 'flamer', 'crossbow', 'frost', 'bomb', 'lightning'];
+  const WEAPON_ORDER = ['blaster', 'punch', 'sword', 'hammer', 'scatter', 'flamer', 'crossbow', 'frost', 'bomb', 'lightning'];
 
   /* ---- towers: base stats and two upgrade paths (a, b) of three steps each. cost in coins on Medium, plus matN of
      its material (mat: wood or stone; each upgrade step takes MAT_UP of it). type: its element; hits: who it can hit
@@ -331,7 +338,7 @@ const CC = (function () {
     }
     return st;
   }
-  const BASE_KEYS = ['kind', 'type', 'dmg', 'rate', 'range', 'min', 'pierce', 'speed', 'splash', 'shots', 'spread', 'arc', 'jumps', 'jumpRange', 'falloff', 'burnDps', 'burnT', 'slowF', 'slowT', 'camo', 'hp', 'income', 'heal', 'buffRate', 'spikes', 'spikeDmg', 'road', 'knock', 'mode', 'hits', 'homing', 'digs', 'push', 'cloudR', 'cloudT', 'camoAura', 'woodPer', 'stonePer', 'stun', 'combo', 'zap', 'vsAir', 'acidDps', 'acidT', 'poisonT'];
+  const BASE_KEYS = ['kind', 'type', 'dmg', 'rate', 'range', 'min', 'pierce', 'speed', 'splash', 'shots', 'spread', 'arc', 'jumps', 'jumpRange', 'falloff', 'burnDps', 'burnT', 'slowF', 'slowT', 'camo', 'hp', 'income', 'heal', 'buffRate', 'spikes', 'spikeDmg', 'road', 'knock', 'mode', 'hits', 'homing', 'digs', 'push', 'cloudR', 'cloudT', 'camoAura', 'woodPer', 'stonePer', 'stun', 'combo', 'zap', 'vsAir', 'acidDps', 'acidT', 'poisonT', 'wave', 'waves', 'waveRange', 'wavePierce', 'spin'];
   function baseStats(U) { const st = {}; for (const k of BASE_KEYS) if (U[k] != null) st[k] = U[k]; return st; }
   // a weapon at a level: its base, the tiers it has reached (every 5 levels) and 2.5% more damage per level
   const wsCache = {};
@@ -1000,16 +1007,23 @@ const CC = (function () {
       case 'melee': {
         const half = (st.arc / 2) * Math.PI / 180, hitList = [];
         // a combo: every combo-th blow of a player stuns
-        const p = st.combo && typeof by === 'string' ? s.players.find((q) => q.id === by) : null;
-        if (p) { p.combo = (p.combo || 0) + 1; fx.stun = p.combo % st.combo === 0 ? st.stun : 0; }
+        const p = (st.combo || st.wave) && typeof by === 'string' ? s.players.find((q) => q.id === by) : null;
+        if (p && st.combo) { p.combo = (p.combo || 0) + 1; fx.stun = p.combo % st.combo === 0 ? st.stun : 0; }
+        // a sword's wave slash (every wave-th slash); a dragon spin slashes all around
+        const wave = p && st.wave ? (p.slash = (p.slash || 0) + 1) % st.wave === 0 : false, round = wave && st.spin;
         for (const zb of near(x, z, st.range + 0.6)) {
           if (zb.hp <= 0 || zb.bones > 0 || !canHit(st, zb)) continue;
           const d = Math.sqrt(dist2(zb.x, zb.z, x, z));
           if (d > st.range + zb.r) continue;
           const b = Math.atan2(zb.x - x, zb.z - z), diff = Math.abs(((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-          if (st.arc >= 360 || diff <= half) { hurtZombie(s, zb, st.dmg, st.type, ev, fx); hitList.push(zb); }
+          if (st.arc >= 360 || round || diff <= half) { hurtZombie(s, zb, st.dmg, st.type, ev, fx); hitList.push(zb); }
         }
-        ev.push({ e: 'swing', k: src, x: r2(x), y: r2(z), a: r2(a), c: p && fx.stun ? 1 : 0 });   // c: a combo punch that stuns
+        ev.push({ e: 'swing', k: src, x: r2(x), y: r2(z), a: r2(a), c: p && fx.stun ? 1 : 0, w: wave ? (round ? 2 : 1) : 0 });   // c: a combo punch that stuns; w: a wave slash (2: a spin)
+        // the crescent waves: shots that fly on through a line of zombies, fanned out (all the way round in a spin)
+        if (wave) {
+          const n = round ? 8 : st.waves || 1, spread = round ? 360 * (n - 1) / n : n > 1 ? 24 : 0;
+          fire(s, { kind: 'shot', type: st.type, dmg: st.dmg * 0.8, shots: n, spread: spread, speed: 9, range: st.waveRange || 6, pierce: 5 + (st.wavePierce || 0), knock: st.knock, burnDps: st.burnDps, burnT: st.burnT }, x, z, target, by, src, ev, near);
+        }
         // a thunder fist: the combo punch sends lightning jumping on from the zombie punched
         if (st.zap && hitList.length && fx.stun) fire(s, { kind: 'chain', type: 'lightning', dmg: st.dmg * 0.6, jumps: st.zap + 1, jumpRange: 2.6, falloff: 0.8, camo: true }, x, z, hitList[0], by, src, ev, near);
         break;

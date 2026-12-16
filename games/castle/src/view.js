@@ -73,6 +73,27 @@ const CCView = (function () {
   const SKIN = 0xffcf9e;
   // two colours mixed: k = 0 is a, 1 is b
   const mix = (a, b, k) => { const ch = (s) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k) << s; return ch(16) | ch(8) | ch(0); };
+  // what a crew member looks like: a skin (the crew with a cap, a dino, or Getty, the grey blocky figure from the
+  // Roblox cartoon) and a colour: one of PALETTE (as hex), 'rainbow' (the colour keeps changing) or '' for the
+  // skin's own (the player's crew colour for the crew, green for the dino, grey for Getty)
+  const SKINS = { crew: { name: 'Crew', icon: '🧢' }, dino: { name: 'Dino', icon: '🦖', col: 0x5cb85c }, getty: { name: 'Getty', icon: '🧍', col: 0xa3a2a5 } };
+  const SKIN_ORDER = ['crew', 'dino', 'getty'];
+  const PALETTE = ['e9524a', 'ff8a3d', 'f5c518', '4caf50', '26c6da', '4a90e2', '9b59d0', 'ff6fb5', 'a3a2a5', 'eceff1', '37474f'];
+  const okColour = (c) => c === 'rainbow' || PALETTE.indexOf(c) >= 0;
+  // a hue (0 to 1) as a bright colour
+  const hue = (h) => { const f = (n) => { const k = (n + h * 12) % 12; return Math.round(255 * (0.55 - 0.45 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return (f(0) << 16) | (f(8) << 8) | f(4); };
+  // p: { slot, skin, color }; t: the time (a rainbow turns through the colours, each player a little apart)
+  function lookOf(p, t) {
+    const skin = SKINS[p.skin] ? p.skin : 'crew', slot = (p.slot || 0) % 4, own = !p.color || !okColour(p.color);
+    const base = p.color === 'rainbow' ? hue(((t || 0) * 0.15 + slot * 0.25) % 1) : !own ? parseInt(p.color, 16) : skin === 'crew' ? CREW[slot].shirt : SKINS[skin].col;
+    const dark = own && skin === 'crew' ? CREW[slot].hat : mix(base, 0x000000, 0.28);
+    if (skin === 'dino') return { skin: skin, shirt: base, hat: dark, arm: base, flesh: base, belly: mix(base, 0xfff3c4, 0.6) };
+    if (skin === 'getty') return { skin: skin, shirt: base, hat: dark, arm: SKINS.getty.col, flesh: SKINS.getty.col };
+    return { skin: skin, shirt: base, hat: dark, arm: base, flesh: SKIN };
+  }
+  // a crew member's colour for the page (a dot by the name): CSS
+  const cssHex = (n) => '#' + n.toString(16).padStart(6, '0');
+  const lookCss = (p) => (p && p.color === 'rainbow' ? 'linear-gradient(135deg,#e9524a,#f5c518,#4caf50,#4a90e2,#9b59d0)' : cssHex(lookOf(p || {}, 0).shirt));
 
   /* ================= set up ================= */
   function init(three, cv, ov, q) {
@@ -365,12 +386,21 @@ const CCView = (function () {
         // the fist: the wrapped back of the hand, a band over the knuckles, the fingers at the front, a thumb on the inside
         putSwing(x, 0.66, 0, an, x, y(len + fs * 0.3), 0, fs, fs * 0.7, fs, cl[0]);
         putSwing(x, 0.66, 0, an, x, y(len + fs * 0.55), 0, fs * 1.07, fs * 0.16, fs * 1.07, ac);
-        putSwing(x, 0.66, 0, an, x, y(len + fs * 0.82), 0, fs * 0.86, fs * 0.38, fs * 0.86, SKIN);
-        putSwing(x, 0.66, 0, an, x + inn * fs * 0.56, y(len + fs * 0.5), 0, fs * 0.28, fs * 0.5, fs * 0.42, SKIN);
+        putSwing(x, 0.66, 0, an, x, y(len + fs * 0.82), 0, fs * 0.86, fs * 0.38, fs * 0.86, look.flesh);
+        putSwing(x, 0.66, 0, an, x + inn * fs * 0.56, y(len + fs * 0.5), 0, fs * 0.28, fs * 0.5, fs * 0.42, look.flesh);
         // the loose end of the wrap, hanging from the wrist on the outside and fluttering
         const w = len - 0.05, wy = 0.66 - w * Math.cos(an), wz = -w * Math.sin(an), xo = x - inn * 0.075;
         putRoll(xo, wy, wz, Math.sin(t * 7 + s * 2.3) * 0.3 - inn * 0.25 * box.e, xo, wy - 0.06, wz, 0.032, 0.12, 0.024, cl[0]);
       }
+    },
+    // the red sword: a long red blade with a pale edge, a gold guard and a dark grip (golden blade at the top tier)
+    sword: (a, g, tc) => {
+      const sa = a ? -0.9 + Math.sin(time * 40) * 0.5 : 0;
+      putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.5, 0.24, 0.06, 0.06, 0.16, 0x3e2723);
+      putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.5, 0.34, 0.26, 0.05, 0.05, COL.gold);
+      putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.5, 0.66, 0.08, 0.035, 0.6, g ? COL.gold : 0xd50000);
+      putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.52, 0.66, 0.03, 0.02, 0.58, g ? 0xfff59d : 0xff8a80);
+      if (tc) putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.5, 0.97, 0.05, 0.05, 0.06, tc);
     },
     hammer: (a, g, tc) => { putSwing(0.22, 0.55, 0.2, a, 0.22, 0.75, 0.2, 0.06, 0.5, 0.06, COL.wood); putSwing(0.22, 0.55, 0.2, a, 0.22, 1.0, 0.2, 0.28, 0.16, 0.16, g ? COL.gold : 0x7b8794); if (tc) putSwing(0.22, 0.55, 0.2, a, 0.22, 1.0, 0.2, 0.3, 0.05, 0.18, tc); },
     scatter: (a, g, tc) => { put(0.2, 0.52, 0.3, 0.16, 0.12, 0.32, g ? COL.gold : 0x8d5a2b); put(0.16, 0.56, 0.5, 0.05, 0.05, 0.16, tc || 0x444b55); put(0.24, 0.56, 0.5, 0.05, 0.05, 0.16, tc || 0x444b55); },
@@ -386,7 +416,7 @@ const CCView = (function () {
   const fistOf = (tier) => (tier >= 4 ? 0.25 : tier ? 0.18 : 0.165);
   // where a weapon of a higher tier glows: [x, y, z] by the player, or for wrapped fists (which move) one spot on the
   // knuckles of each fist, wherever the pose has them
-  const TIP = { blaster: [0.2, 0.55, 0.6], scatter: [0.2, 0.56, 0.6], flamer: [0.2, 0.5, 0.57], crossbow: [0.2, 0.57, 0.6], frost: [0.22, 0.58, 0.52], bomb: [0.2, 0.55, 0.54], lightning: [0.22, 1.0, 0.25],
+  const TIP = { sword: [0.22, 0.5, 0.97], blaster: [0.2, 0.55, 0.6], scatter: [0.2, 0.56, 0.6], flamer: [0.2, 0.5, 0.57], crossbow: [0.2, 0.57, 0.6], frost: [0.22, 0.58, 0.52], bomb: [0.2, 0.55, 0.54], lightning: [0.22, 1.0, 0.25],
     punch: (box, tier) => (box ? [0, 1].map((s) => { const d = box.len[s] + fistOf(tier) * 1.02, an = box.a[s]; return [s ? 0.27 : -0.27, 0.66 - d * Math.cos(an), -d * Math.sin(an)]; }) : null) };
   // a fighter holds both fists up by the chin and jabs as each punch lands (a swing event): left, then right, then
   // left. The snapshot's 'fire' with no punch seen holds a jab out. Gives each arm's angle and length, the jab's hand
@@ -398,19 +428,64 @@ const CCView = (function () {
     if (e > 0) { a[hand] += (-1.6 - a[hand]) * e; len[hand] += 0.27 * e; }
     return { a: a, len: len, e: e, hand: hand };
   }
+  // a dino: thick legs with clawed feet, a round body with a pale belly, a big head with a snout, teeth and eyes,
+  // spikes down its back (darker) and a tail that sways behind
+  function dinoBody(look, t, sw, moving, slot) {
+    const c = look.shirt, dk = look.hat;
+    for (const s of [-1, 1]) {
+      const a = s < 0 ? sw : -sw;
+      putSwing(s * 0.12, 0.34, 0, a, s * 0.12, 0.18, 0, 0.17, 0.32, 0.2, c);
+      putSwing(s * 0.12, 0.34, 0, a, s * 0.12, 0.03, 0.05, 0.19, 0.06, 0.28, dk);
+      for (const cx of [-0.05, 0.05]) putSwing(s * 0.12, 0.34, 0, a, s * 0.12 + cx, 0.03, 0.21, 0.04, 0.04, 0.05, 0xfffde7);
+    }
+    put(0, 0.54, -0.02, 0.48, 0.42, 0.42, c);
+    put(0, 0.52, 0.19, 0.32, 0.32, 0.03, look.belly);
+    // the head: skull, snout, a dark mouth line with white teeth, nostrils, eyes
+    put(0, 0.9, 0.02, 0.4, 0.32, 0.38, c);
+    put(0, 0.85, 0.28, 0.34, 0.2, 0.2, c);
+    put(0, 0.79, 0.381, 0.3, 0.025, 0.012, dk);
+    for (const tx of [-0.11, -0.04, 0.04, 0.11]) put(tx, 0.765, 0.375, 0.035, 0.04, 0.02, 0xffffff);
+    put(-0.07, 0.92, 0.381, 0.035, 0.025, 0.012, dk); put(0.07, 0.92, 0.381, 0.035, 0.025, 0.012, dk);
+    for (const s of [-1, 1]) { put(s * 0.12, 0.99, 0.2, 0.09, 0.09, 0.02, 0xffffff); put(s * 0.115, 0.985, 0.212, 0.045, 0.06, 0.01, 0x263238); put(s * 0.12, 1.06, 0.18, 0.11, 0.03, 0.05, dk); }
+    // spikes from the head down the back
+    for (const [sy, sz, sh] of [[1.1, -0.04, 0.1], [1.1, -0.14, 0.08], [0.82, -0.24, 0.1], [0.68, -0.25, 0.12], [0.54, -0.25, 0.1]]) put(0, sy, sz, 0.06, sh, sh, dk);
+    // the tail, swaying as it walks
+    const sway = Math.sin(t * (moving ? 9 : 3) + slot) * (moving ? 0.07 : 0.035);
+    for (let k = 1; k <= 4; k++) {
+      const x = sway * k, y = 0.46 - k * 0.06, z = -0.2 - k * 0.14, w = 0.32 - k * 0.055;
+      put(x, y, z, w, w * 0.8, 0.18, c);
+      put(x, y + w * 0.4 + 0.03, z, 0.05, 0.06, 0.07, dk);
+    }
+  }
+  // Getty: a grey blocky figure like a plain Roblox avatar (square legs, a wide torso in the player's colour, a
+  // blocky head with two black eyes and a smile)
+  function gettyBody(look, sw) {
+    const g = SKINS.getty.col, ink = 0x212121;
+    putSwing(-0.105, 0.34, 0, sw, -0.105, 0.17, 0, 0.2, 0.34, 0.2, g);
+    putSwing(0.105, 0.34, 0, -sw, 0.105, 0.17, 0, 0.2, 0.34, 0.2, g);
+    put(0, 0.53, 0, 0.42, 0.38, 0.22, look.shirt);
+    put(0, 0.75, 0, 0.14, 0.06, 0.12, g);
+    put(0, 0.9, 0, 0.3, 0.28, 0.28, g); put(0, 0.9, 0, 0.26, 0.3, 0.24, g);
+    put(-0.065, 0.93, 0.141, 0.04, 0.07, 0.01, ink); put(0.065, 0.93, 0.141, 0.04, 0.07, 0.01, ink);
+    put(-0.075, 0.845, 0.141, 0.03, 0.025, 0.01, ink); put(0, 0.83, 0.141, 0.12, 0.025, 0.01, ink); put(0.075, 0.845, 0.141, 0.03, 0.025, 0.01, ink);
+  }
   function drawPlayer(p, t) {
-    const look = CREW[p.slot % 4], moving = p.moving ? 1 : 0, ph = t * 11 + p.slot, sw = moving * Math.sin(ph) * 0.6;
+    const look = lookOf(p, t), moving = p.moving ? 1 : 0, ph = t * 11 + p.slot, sw = moving * Math.sin(ph) * 0.6;
     const bob = moving * Math.abs(Math.sin(ph)) * 0.04, act = p.act, tier = Math.max(0, Math.min(4, p.tier || 0));
     place(p.x, 0.1 + bob, p.z, p.rot, 1);
     if (p.down) { place(p.x, 0.1, p.z, p.rot, 1); P.multiply(Tm.makeRotationX(-1.4)); }
-    // legs, body, head, cap
-    putSwing(-0.1, 0.32, 0, sw, -0.1, 0.16, 0, 0.14, 0.32, 0.16, 0x37474f);
-    putSwing(0.1, 0.32, 0, -sw, 0.1, 0.16, 0, 0.14, 0.32, 0.16, 0x37474f);
-    put(0, 0.5, 0, 0.42, 0.36, 0.28, look.shirt);
-    put(0, 0.36, 0, 0.44, 0.06, 0.3, 0x5d4037);
-    put(0, 0.84, 0, 0.36, 0.32, 0.34, SKIN);
-    put(-0.08, 0.86, 0.172, 0.06, 0.08, 0.02, 0x263238); put(0.08, 0.86, 0.172, 0.06, 0.08, 0.02, 0x263238);
-    put(0, 1.02, -0.02, 0.4, 0.1, 0.38, look.hat); put(0, 1.0, 0.2, 0.3, 0.05, 0.12, look.hat);
+    if (look.skin === 'dino') dinoBody(look, t, sw, moving, p.slot);
+    else if (look.skin === 'getty') gettyBody(look, sw);
+    else {
+      // legs, body, head, cap
+      putSwing(-0.1, 0.32, 0, sw, -0.1, 0.16, 0, 0.14, 0.32, 0.16, 0x37474f);
+      putSwing(0.1, 0.32, 0, -sw, 0.1, 0.16, 0, 0.14, 0.32, 0.16, 0x37474f);
+      put(0, 0.5, 0, 0.42, 0.36, 0.28, look.shirt);
+      put(0, 0.36, 0, 0.44, 0.06, 0.3, 0x5d4037);
+      put(0, 0.84, 0, 0.36, 0.32, 0.34, SKIN);
+      put(-0.08, 0.86, 0.172, 0.06, 0.08, 0.02, 0x263238); put(0.08, 0.86, 0.172, 0.06, 0.08, 0.02, 0x263238);
+      put(0, 1.02, -0.02, 0.4, 0.1, 0.38, look.hat); put(0, 1.0, 0.2, 0.3, 0.05, 0.12, look.hat);
+    }
     // from the third weapon tier a cape and a star on the chest; the top tier trims the cape with gold
     if (tier >= 3) {
       const ca = 0.12 + moving * 0.3 + Math.sin(ph * 0.5) * 0.05;
@@ -422,10 +497,12 @@ const CCView = (function () {
     // sleeve and a bare forearm under the wraps
     const gather = act === 'chop' || act === 'mine', box = p.weapon === 'punch' && !gather ? fistPose(p, t, sw) : null;
     const armA = act === 'fire' || p.fireHold ? -1.35 : gather ? -1.7 + Math.sin(t * 30) * 0.8 : -sw * 0.8;
-    if (box) for (const s of [0, 1]) { const x = s ? 0.27 : -0.27, L = box.len[s]; putSwing(x, 0.66, 0, box.a[s], x, 0.61, 0, 0.1, 0.1, 0.12, look.shirt); putSwing(x, 0.66, 0, box.a[s], x, 0.56 - (L - 0.1) / 2, 0, 0.088, L - 0.1, 0.108, SKIN); }
+    // (Getty's arms are thick grey blocks)
+    const aw = look.skin === 'getty' ? 0.15 : 0.1;
+    if (box) for (const s of [0, 1]) { const x = s ? 0.27 : -0.27, L = box.len[s]; putSwing(x, 0.66, 0, box.a[s], x, 0.61, 0, aw, 0.1, 0.12, look.arm); putSwing(x, 0.66, 0, box.a[s], x, 0.56 - (L - 0.1) / 2, 0, aw * 0.88, L - 0.1, 0.108, look.flesh); }
     else {
-      putSwing(-0.27, 0.66, 0, armA, -0.27, 0.5, 0, 0.1, 0.3, 0.12, look.shirt);
-      putSwing(0.27, 0.66, 0, act === 'fire' || p.fireHold ? -1.35 : sw * 0.8, 0.27, 0.5, 0, 0.1, 0.3, 0.12, look.shirt);
+      putSwing(-0.27, 0.66, 0, armA, -0.27, 0.5, 0, aw, 0.3, 0.12, look.arm);
+      putSwing(0.27, 0.66, 0, act === 'fire' || p.fireHold ? -1.35 : sw * 0.8, 0.27, 0.5, 0, aw, 0.3, 0.12, look.arm);
     }
     if (gather) { putSwing(0.27, 0.66, 0, armA, 0.27, 0.4, 0.15, 0.05, 0.4, 0.05, COL.wood); putSwing(0.27, 0.66, 0, armA, 0.27, 0.25, 0.22, 0.25, 0.08, 0.08, 0x7b8794); }
     else {
@@ -1209,7 +1286,7 @@ const CCView = (function () {
   // how high a hit at (x, z) is drawn: up at a flier's body when one is right there, else at a walker's middle
   let fliers = [];   // this frame's fliers: [x, z, body height]
   function hitY(x, z) { for (const q of fliers) if (Math.abs(q[0] - x) < 0.6 && Math.abs(q[1] - z) < 0.6) return q[2]; return 0.6; }
-  const SHOT_COL = { blaster: 0xffd54f, scatter: 0xffe082, crossbow: 0x8d6e63, frost: 0x81d4fa, arrow: 0xa1887f, cannon: 0x263238, bomb: 0x263238, mortar: 0x263238, ninja: 0x455a64, glue: 0x8bc34a, wizard: 0xfff59d, fireball: 0xff9100, rocket: 0xeceff1, bees: 0xffd54f };
+  const SHOT_COL = { sword: 0xff1744, blaster: 0xffd54f, scatter: 0xffe082, crossbow: 0x8d6e63, frost: 0x81d4fa, arrow: 0xa1887f, cannon: 0x263238, bomb: 0x263238, mortar: 0x263238, ninja: 0x455a64, glue: 0x8bc34a, wizard: 0xfff59d, fireball: 0xff9100, rocket: 0xeceff1, bees: 0xffd54f };
   const SHOT_Y = { arrow: 1.25, ninja: 1.3, glue: 0.8, wizard: 1.3, frost: 0.95, rocket: 1.0, bees: 1.05 };   // tower shots start up on the tower
   const LOB_Y = { cannon: 0.8, mortar: 0.9, fireball: 1.3 };
   const FLAME = [0xff7043, 0xffb300, 0xffeb3b], BLUE_FLAME = [0x40c4ff, 0x80d8ff, 0xe1f5fe];
@@ -1255,6 +1332,13 @@ const CCView = (function () {
       }
       case 'swing': {
         const k = (e.k || '').split(':');
+        if (k[1] === 'sword') {
+          const n = e.w === 2 ? 16 : 7, arc = e.w === 2 ? Math.PI * 2 : 2.4;
+          for (let j = 0; j < n; j++) { const a = e.a - arc / 2 + arc * (j + 0.5) / n; part(e.x + Math.sin(a) * 0.95, 0.55, e.y + Math.cos(a) * 0.95, Math.sin(a) * 0.6, 0, Math.cos(a) * 0.6, 0.18, 0.18, 0.11, j % 2 ? 0xff1744 : 0xffcdd2, 0, 1); }
+          if (e.w === 2) ring({ x: e.x, z: e.y, y: 0.5, r: 1.8, c: [0xff1744, 0xffcdd2], life: 0.25, max: 0.25 });
+          if (e.w) say(e.x + Math.sin(e.a) * 0.8, e.y + Math.cos(e.a) * 0.8, 1.3, e.w === 2 ? 'SPIN!' : 'SLASH!', 0.6, '#ff5252');
+          break;
+        }
         if (k[1] !== 'punch') { burst(e.x + Math.sin(e.a) * 0.9, 0.5, e.y + Math.cos(e.a) * 0.9, 4, 0xeeeeee, 1.5, 0.06, 0.2, { glow: 1, g: 0 }); break; }
         // a punch lands: a star of sparks in front of the fist (bigger, and a POW!, for a combo punch that stuns, c);
         // a mega punch hits all round, with a ring
@@ -1412,6 +1496,7 @@ const CCView = (function () {
       f.life -= dt;
       // fireballs, wizard bolts and meteors leave a trail
       if ((f.kind === 'fireball' || f.meteor) && Math.random() < 0.8 && room(1)) { const q = flightAt(f); part(q[0], q[1], q[2], rand(-0.3, 0.3), rand(0.2, 0.8), rand(-0.3, 0.3), 0.35, 0.35, f.meteor ? 0.3 : 0.16, FLAME[(Math.random() * 3) | 0], -1, 1); }
+      if (f.kind === 'sword' && Math.random() < 0.6 && room(1)) part(f.x + rand(-0.2, 0.2), f.y, f.z + rand(-0.2, 0.2), 0, 0.2, 0, 0.25, 0.25, 0.07, Math.random() < 0.5 ? 0xff1744 : 0xff8a80, 0, 1);
       if (f.kind === 'wizard' && Math.random() < 0.5 && room(1)) part(f.x, f.y, f.z, 0, 0.3, 0, 0.25, 0.25, 0.08, 0xffe082, 0, 1);
       if (f.meteor && f.life <= 0) { fx({ e: 'boom', x: f.tx, y: f.tz, r: f.r }); burst(f.tx, 0.4, f.tz, 10, [0x5d4037, 0x3e2723, 0x795548], 3, 0.16, 0.8); ring({ x: f.tx, z: f.tz, y: 0.3, r: f.r * 1.3, c: [0xff7043, 0xffb300, 0xffeb3b], life: 0.4, max: 0.4 }); camState.shake = Math.max(camState.shake, 0.4); }
     }
@@ -1490,6 +1575,8 @@ const CCView = (function () {
         else if (f.kind === 'bees') { put(0, 0, 0, 0.15, 0.13, 0.18, f.c); put(0, 0, -0.01, 0.154, 0.134, 0.05, 0x212121); put(0, 0, 0.1, 0.1, 0.1, 0.04, 0x212121); if (Math.sin(f.t * 60 + f.seed) > -0.3) put(0, 0.08, -0.02, 0.26, 0.012, 0.09, 0xffffff); }
         else if (f.kind === 'glue') { put(0, 0, 0, 0.2, 0.16, 0.2, f.c); put(0, 0.02, 0, 0.12, 0.12, 0.12, 0xccff90); }
         else if (f.kind === 'wizard') { put(0, 0, 0, 0.18, 0.18, 0.18, f.c); put(0, 0, 0, 0.1, 0.1, 0.1, 0xffffff); }
+        // a sword's crescent wave: a glowing red arc, bowed forward, with a pale core
+        else if (f.kind === 'sword') { for (let j = -3; j <= 3; j++) { const ox2 = j * 0.11, oz2 = -j * j * 0.022; put(ox2, 0, oz2, 0.12, 0.2 - Math.abs(j) * 0.02, 0.07, f.c); if (Math.abs(j) < 3) put(ox2, 0.01, oz2 + 0.02, 0.08, 0.1, 0.04, 0xffcdd2); } }
         else {
           const long = f.kind === 'crossbow' || f.kind === 'arrow' || (f.kind === 'frost' && f.tower);
           put(0, 0, 0, long ? 0.05 : 0.1, long ? 0.05 : 0.1, long ? 0.42 : 0.24, f.c);
@@ -1666,7 +1753,7 @@ const CCView = (function () {
       octx.font = '700 12px Nunito, system-ui, sans-serif';
       octx.lineWidth = 3; octx.strokeStyle = 'rgba(20,25,40,.6)';
       const label = p.down ? '💫 ' + Math.ceil(p.down) : p.name;
-      octx.strokeText(label, sx, sy); octx.fillStyle = '#' + CREW[p.slot % 4].shirt.toString(16).padStart(6, '0'); octx.fillText(label, sx, sy);
+      octx.strokeText(label, sx, sy); octx.fillStyle = cssHex(lookOf(p, time).shirt); octx.fillText(label, sx, sy);
     }
     octx.font = '800 15px Nunito, system-ui, sans-serif';
     for (const p of popups) {
@@ -1712,6 +1799,6 @@ const CCView = (function () {
   function stats() { return { statics: statics ? statics.count : 0, dyn: dyn ? dyn.count : 0, glow: glow ? glow.count : 0, ghosts: ghostMesh ? ghostMesh.count : 0, parts: parts.length, partCap: partCap, flights: flights.length, rings: rings.length, clouds: clouds.length, lite: fxLite, calls: R ? R.info.render.calls : 0, tris: R ? R.info.render.triangles : 0 }; }
   function clearFx() { parts.length = 0; flights.length = 0; zaps.length = 0; rays.length = 0; rings.length = 0; clouds.length = 0; jets.length = 0; swirls.length = 0; popups.length = 0; punches.clear(); spins.clear(); chopKind.clear(); }
 
-  return { init: init, autoQuality: autoQuality, quality: () => ({ ratio: R ? R.getPixelRatio() : 0, shadows: R ? R.shadowMap.enabled : false, steps: perf.steps }), resize: resize, setMap: setMap, rebuild: rebuild, frame: frame, fx: fx, pick: pick, zoom: zoom, setGhost: setGhost, setSelected: setSelected, snapCamera: snapCamera, stats: stats, clearFx: clearFx, CREW: CREW, THEMES: THEMES, get camZoom() { return camState.zoom; } };
+  return { init: init, autoQuality: autoQuality, quality: () => ({ ratio: R ? R.getPixelRatio() : 0, shadows: R ? R.shadowMap.enabled : false, steps: perf.steps }), resize: resize, setMap: setMap, rebuild: rebuild, frame: frame, fx: fx, pick: pick, zoom: zoom, setGhost: setGhost, setSelected: setSelected, snapCamera: snapCamera, stats: stats, clearFx: clearFx, CREW: CREW, SKINS: SKINS, SKIN_ORDER: SKIN_ORDER, PALETTE: PALETTE, okColour: okColour, lookCss: lookCss, THEMES: THEMES, get camZoom() { return camState.zoom; } };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = CCView;

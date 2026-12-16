@@ -248,6 +248,11 @@ body.menu #hud, body.menu #banner, body.menu #controls, body.menu #tray, body.me
 .choice.on { background: var(--sun); border-color: var(--sun-deep); box-shadow: 0 3px 0 var(--sun-deep); color: var(--sun-ink); }
 .choice.on small { color: var(--sun-ink); }
 .wtip { margin: 0; font-weight: 700; color: var(--ink-soft); }
+/* the look picker: skins as choices, then colour swatches (the one picked has a ring) */
+.look { display: grid; gap: 8px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.swatch { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--card); box-shadow: 0 0 0 2px var(--line); cursor: pointer; padding: 0; font: 1rem/1 var(--emoji); }
+.swatch.on { box-shadow: 0 0 0 4px var(--sun-deep); transform: scale(1.08); }
 .code { font: 700 3rem/1 var(--font-display); letter-spacing: .25em; padding: 10px 18px; border-radius: 18px; background: var(--card-2); border: 3px dashed var(--line); display: inline-block; }
 .codein { font: 700 2rem/1 var(--font-display); letter-spacing: .3em; text-transform: uppercase; text-align: center; width: 7.2em; padding: 10px; border-radius: 16px; border: 3px solid var(--line); background: var(--card-2); color: var(--ink); }
 .namein { font: 700 1.1rem/1 var(--font-body); padding: 10px 14px; border-radius: 14px; border: 3px solid var(--line); background: var(--card-2); color: var(--ink); width: 12em; text-align: center; }
@@ -382,6 +387,7 @@ body.menu #hud, body.menu #banner, body.menu #controls, body.menu #tray, body.me
       <div><p class="seg-title">How hard?</p><div class="choices" id="diffPick"></div></div>
       <div><p class="seg-title">Your weapon (it levels up as you fight)</p><div class="choices" id="weaponPick"></div></div>
       <p class="wtip" id="weaponTip"></p>
+      <div><p class="seg-title">Your look</p><div class="look" id="lookPick"></div></div>
       <div class="row"><button class="btn sun big" id="setupGo">Defend!</button></div>
       <div class="row"><button class="btn sun" id="setupCont" hidden>Carry on</button><button class="btn" id="setupBack">Back</button></div>
     </div>
@@ -405,6 +411,7 @@ body.menu #hud, body.menu #banner, body.menu #controls, body.menu #tray, body.me
       <div class="picker" id="lobbyPicker"><button class="btn" id="pickPrev" aria-label="Previous map">◀</button><b id="pickName">Meadow Loop</b><button class="btn" id="pickNext" aria-label="Next map">▶</button></div>
       <div class="choices" id="lobbyDiff"></div>
       <div><p class="seg-title">Your weapon</p><div class="choices" id="lobbyWeapon"></div></div>
+      <div><p class="seg-title">Your look</p><div class="look" id="lobbyLook"></div></div>
       <p class="status" id="lobbyStatus" aria-live="polite"></p>
       <div class="row"><button class="btn sun big" id="lobbyStart">Start</button><button class="btn sun" id="lobbyCont" hidden>Carry on</button><button class="btn" id="lobbyLeave">Leave</button></div>
     </div>
@@ -414,6 +421,7 @@ body.menu #hud, body.menu #banner, body.menu #controls, body.menu #tray, body.me
       <h2>Paused</h2>
       <p id="pauseInfo"></p>
       <div class="row"><button class="btn sun big" id="resumeBtn">Keep playing</button></div>
+      <div><p class="seg-title">Your look</p><div class="look" id="pauseLook"></div></div>
       <div class="row"><button class="btn" id="pauseBook">📖 Zombie book</button><button class="btn" id="restartBtn">Start the map again</button><button class="btn" id="quitBtn">Save and leave</button></div>
     </div>
   </section>
@@ -992,6 +1000,13 @@ const CC = (function () {
         { name: 'Combo Punch', desc: 'Faster punches, and every third one stuns.', mods: { rate: 1.4, combo: 3, stun: 0.6 } },
         { name: 'Thunder Fist', desc: 'Every third punch also sends lightning jumping to two more zombies.', mods: { zap: 2, dmg: 1.2 } },
         { name: 'Mega Punch', desc: 'Giant punches that hit everything around you.', mods: { arc: 360, range: 1.5, dmg: 1.35 } }] },
+    // a red sword: wide slashes up close, and every third slash throws a red crescent wave that flies on through the
+    // zombies behind (wave: every wave-th slash; waves: how many, fanned out; spin: the wave slash goes all around)
+    sword: { name: 'Red Sword', icon: '🗡️', kind: 'melee', type: 'phys', dmg: 7, rate: 1.8, range: 1.6, arc: 150, knock: 0.2, wave: 3, waves: 1, waveRange: 6, tip: 'A red sword: wide slashes up close, and every third slash throws a red crescent wave that cuts through a line of zombies.',
+      tiers: [{ name: 'Sharp Edge', desc: 'Sharper slashes, and the waves go through more zombies.', mods: { dmg: 1.4, wavePierce: 3 } },
+        { name: 'Twin Crescent', desc: 'Every second slash throws two crescent waves.', mods: { wave: 2, waves: 2 } },
+        { name: 'Flame Blade', desc: 'The blade burns: slashes and waves set zombies on fire.', mods: { burnDps: 4, burnT: 2.5, dmg: 1.2 } },
+        { name: 'Dragon Spin', desc: 'The wave slash becomes a spin that throws eight crescent waves all around you.', mods: { spin: true, dmg: 1.3 } }] },
     hammer: { name: 'Hammer', icon: '🔨', kind: 'melee', type: 'phys', dmg: 9.6, rate: 1.2, range: 1.7, arc: 130, knock: 0.6, tip: 'Big hits up close. Knocks zombies back and chops trees fast.',
       tiers: [{ name: 'Iron Hammer', desc: 'Hits much harder.', mods: { dmg: 1.6 } },
         { name: 'Shockwave', desc: 'Hits all around you and knocks zombies further.', mods: { arc: 360, knock: 1.6 } },
@@ -1028,7 +1043,7 @@ const CC = (function () {
         { name: 'Storm Staff', desc: 'Faster zaps that jump further.', mods: { rate: 1.4, jumps: 3, jumpRange: 1.3 } },
         { name: 'Thunder God', desc: 'Zaps hit twice as hard and slow zombies.', mods: { dmg: 2, slowF: 0.35, slowT: 1 } }] }
   };
-  const WEAPON_ORDER = ['blaster', 'punch', 'hammer', 'scatter', 'flamer', 'crossbow', 'frost', 'bomb', 'lightning'];
+  const WEAPON_ORDER = ['blaster', 'punch', 'sword', 'hammer', 'scatter', 'flamer', 'crossbow', 'frost', 'bomb', 'lightning'];
 
   /* ---- towers: base stats and two upgrade paths (a, b) of three steps each. cost in coins on Medium, plus matN of
      its material (mat: wood or stone; each upgrade step takes MAT_UP of it). type: its element; hits: who it can hit
@@ -1260,7 +1275,7 @@ const CC = (function () {
     }
     return st;
   }
-  const BASE_KEYS = ['kind', 'type', 'dmg', 'rate', 'range', 'min', 'pierce', 'speed', 'splash', 'shots', 'spread', 'arc', 'jumps', 'jumpRange', 'falloff', 'burnDps', 'burnT', 'slowF', 'slowT', 'camo', 'hp', 'income', 'heal', 'buffRate', 'spikes', 'spikeDmg', 'road', 'knock', 'mode', 'hits', 'homing', 'digs', 'push', 'cloudR', 'cloudT', 'camoAura', 'woodPer', 'stonePer', 'stun', 'combo', 'zap', 'vsAir', 'acidDps', 'acidT', 'poisonT'];
+  const BASE_KEYS = ['kind', 'type', 'dmg', 'rate', 'range', 'min', 'pierce', 'speed', 'splash', 'shots', 'spread', 'arc', 'jumps', 'jumpRange', 'falloff', 'burnDps', 'burnT', 'slowF', 'slowT', 'camo', 'hp', 'income', 'heal', 'buffRate', 'spikes', 'spikeDmg', 'road', 'knock', 'mode', 'hits', 'homing', 'digs', 'push', 'cloudR', 'cloudT', 'camoAura', 'woodPer', 'stonePer', 'stun', 'combo', 'zap', 'vsAir', 'acidDps', 'acidT', 'poisonT', 'wave', 'waves', 'waveRange', 'wavePierce', 'spin'];
   function baseStats(U) { const st = {}; for (const k of BASE_KEYS) if (U[k] != null) st[k] = U[k]; return st; }
   // a weapon at a level: its base, the tiers it has reached (every 5 levels) and 2.5% more damage per level
   const wsCache = {};
@@ -1929,16 +1944,23 @@ const CC = (function () {
       case 'melee': {
         const half = (st.arc / 2) * Math.PI / 180, hitList = [];
         // a combo: every combo-th blow of a player stuns
-        const p = st.combo && typeof by === 'string' ? s.players.find((q) => q.id === by) : null;
-        if (p) { p.combo = (p.combo || 0) + 1; fx.stun = p.combo % st.combo === 0 ? st.stun : 0; }
+        const p = (st.combo || st.wave) && typeof by === 'string' ? s.players.find((q) => q.id === by) : null;
+        if (p && st.combo) { p.combo = (p.combo || 0) + 1; fx.stun = p.combo % st.combo === 0 ? st.stun : 0; }
+        // a sword's wave slash (every wave-th slash); a dragon spin slashes all around
+        const wave = p && st.wave ? (p.slash = (p.slash || 0) + 1) % st.wave === 0 : false, round = wave && st.spin;
         for (const zb of near(x, z, st.range + 0.6)) {
           if (zb.hp <= 0 || zb.bones > 0 || !canHit(st, zb)) continue;
           const d = Math.sqrt(dist2(zb.x, zb.z, x, z));
           if (d > st.range + zb.r) continue;
           const b = Math.atan2(zb.x - x, zb.z - z), diff = Math.abs(((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-          if (st.arc >= 360 || diff <= half) { hurtZombie(s, zb, st.dmg, st.type, ev, fx); hitList.push(zb); }
+          if (st.arc >= 360 || round || diff <= half) { hurtZombie(s, zb, st.dmg, st.type, ev, fx); hitList.push(zb); }
         }
-        ev.push({ e: 'swing', k: src, x: r2(x), y: r2(z), a: r2(a), c: p && fx.stun ? 1 : 0 });   // c: a combo punch that stuns
+        ev.push({ e: 'swing', k: src, x: r2(x), y: r2(z), a: r2(a), c: p && fx.stun ? 1 : 0, w: wave ? (round ? 2 : 1) : 0 });   // c: a combo punch that stuns; w: a wave slash (2: a spin)
+        // the crescent waves: shots that fly on through a line of zombies, fanned out (all the way round in a spin)
+        if (wave) {
+          const n = round ? 8 : st.waves || 1, spread = round ? 360 * (n - 1) / n : n > 1 ? 24 : 0;
+          fire(s, { kind: 'shot', type: st.type, dmg: st.dmg * 0.8, shots: n, spread: spread, speed: 9, range: st.waveRange || 6, pierce: 5 + (st.wavePierce || 0), knock: st.knock, burnDps: st.burnDps, burnT: st.burnT }, x, z, target, by, src, ev, near);
+        }
         // a thunder fist: the combo punch sends lightning jumping on from the zombie punched
         if (st.zap && hitList.length && fx.stun) fire(s, { kind: 'chain', type: 'lightning', dmg: st.dmg * 0.6, jumps: st.zap + 1, jumpRange: 2.6, falloff: 0.8, camo: true }, x, z, hitList[0], by, src, ev, near);
         break;
@@ -2755,6 +2777,27 @@ const CCView = (function () {
   const SKIN = 0xffcf9e;
   // two colours mixed: k = 0 is a, 1 is b
   const mix = (a, b, k) => { const ch = (s) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k) << s; return ch(16) | ch(8) | ch(0); };
+  // what a crew member looks like: a skin (the crew with a cap, a dino, or Getty, the grey blocky figure from the
+  // Roblox cartoon) and a colour: one of PALETTE (as hex), 'rainbow' (the colour keeps changing) or '' for the
+  // skin's own (the player's crew colour for the crew, green for the dino, grey for Getty)
+  const SKINS = { crew: { name: 'Crew', icon: '🧢' }, dino: { name: 'Dino', icon: '🦖', col: 0x5cb85c }, getty: { name: 'Getty', icon: '🧍', col: 0xa3a2a5 } };
+  const SKIN_ORDER = ['crew', 'dino', 'getty'];
+  const PALETTE = ['e9524a', 'ff8a3d', 'f5c518', '4caf50', '26c6da', '4a90e2', '9b59d0', 'ff6fb5', 'a3a2a5', 'eceff1', '37474f'];
+  const okColour = (c) => c === 'rainbow' || PALETTE.indexOf(c) >= 0;
+  // a hue (0 to 1) as a bright colour
+  const hue = (h) => { const f = (n) => { const k = (n + h * 12) % 12; return Math.round(255 * (0.55 - 0.45 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return (f(0) << 16) | (f(8) << 8) | f(4); };
+  // p: { slot, skin, color }; t: the time (a rainbow turns through the colours, each player a little apart)
+  function lookOf(p, t) {
+    const skin = SKINS[p.skin] ? p.skin : 'crew', slot = (p.slot || 0) % 4, own = !p.color || !okColour(p.color);
+    const base = p.color === 'rainbow' ? hue(((t || 0) * 0.15 + slot * 0.25) % 1) : !own ? parseInt(p.color, 16) : skin === 'crew' ? CREW[slot].shirt : SKINS[skin].col;
+    const dark = own && skin === 'crew' ? CREW[slot].hat : mix(base, 0x000000, 0.28);
+    if (skin === 'dino') return { skin: skin, shirt: base, hat: dark, arm: base, flesh: base, belly: mix(base, 0xfff3c4, 0.6) };
+    if (skin === 'getty') return { skin: skin, shirt: base, hat: dark, arm: SKINS.getty.col, flesh: SKINS.getty.col };
+    return { skin: skin, shirt: base, hat: dark, arm: base, flesh: SKIN };
+  }
+  // a crew member's colour for the page (a dot by the name): CSS
+  const cssHex = (n) => '#' + n.toString(16).padStart(6, '0');
+  const lookCss = (p) => (p && p.color === 'rainbow' ? 'linear-gradient(135deg,#e9524a,#f5c518,#4caf50,#4a90e2,#9b59d0)' : cssHex(lookOf(p || {}, 0).shirt));
 
   /* ================= set up ================= */
   function init(three, cv, ov, q) {
@@ -3047,12 +3090,21 @@ const CCView = (function () {
         // the fist: the wrapped back of the hand, a band over the knuckles, the fingers at the front, a thumb on the inside
         putSwing(x, 0.66, 0, an, x, y(len + fs * 0.3), 0, fs, fs * 0.7, fs, cl[0]);
         putSwing(x, 0.66, 0, an, x, y(len + fs * 0.55), 0, fs * 1.07, fs * 0.16, fs * 1.07, ac);
-        putSwing(x, 0.66, 0, an, x, y(len + fs * 0.82), 0, fs * 0.86, fs * 0.38, fs * 0.86, SKIN);
-        putSwing(x, 0.66, 0, an, x + inn * fs * 0.56, y(len + fs * 0.5), 0, fs * 0.28, fs * 0.5, fs * 0.42, SKIN);
+        putSwing(x, 0.66, 0, an, x, y(len + fs * 0.82), 0, fs * 0.86, fs * 0.38, fs * 0.86, look.flesh);
+        putSwing(x, 0.66, 0, an, x + inn * fs * 0.56, y(len + fs * 0.5), 0, fs * 0.28, fs * 0.5, fs * 0.42, look.flesh);
         // the loose end of the wrap, hanging from the wrist on the outside and fluttering
         const w = len - 0.05, wy = 0.66 - w * Math.cos(an), wz = -w * Math.sin(an), xo = x - inn * 0.075;
         putRoll(xo, wy, wz, Math.sin(t * 7 + s * 2.3) * 0.3 - inn * 0.25 * box.e, xo, wy - 0.06, wz, 0.032, 0.12, 0.024, cl[0]);
       }
+    },
+    // the red sword: a long red blade with a pale edge, a gold guard and a dark grip (golden blade at the top tier)
+    sword: (a, g, tc) => {
+      const sa = a ? -0.9 + Math.sin(time * 40) * 0.5 : 0;
+      putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.5, 0.24, 0.06, 0.06, 0.16, 0x3e2723);
+      putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.5, 0.34, 0.26, 0.05, 0.05, COL.gold);
+      putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.5, 0.66, 0.08, 0.035, 0.6, g ? COL.gold : 0xd50000);
+      putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.52, 0.66, 0.03, 0.02, 0.58, g ? 0xfff59d : 0xff8a80);
+      if (tc) putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.5, 0.97, 0.05, 0.05, 0.06, tc);
     },
     hammer: (a, g, tc) => { putSwing(0.22, 0.55, 0.2, a, 0.22, 0.75, 0.2, 0.06, 0.5, 0.06, COL.wood); putSwing(0.22, 0.55, 0.2, a, 0.22, 1.0, 0.2, 0.28, 0.16, 0.16, g ? COL.gold : 0x7b8794); if (tc) putSwing(0.22, 0.55, 0.2, a, 0.22, 1.0, 0.2, 0.3, 0.05, 0.18, tc); },
     scatter: (a, g, tc) => { put(0.2, 0.52, 0.3, 0.16, 0.12, 0.32, g ? COL.gold : 0x8d5a2b); put(0.16, 0.56, 0.5, 0.05, 0.05, 0.16, tc || 0x444b55); put(0.24, 0.56, 0.5, 0.05, 0.05, 0.16, tc || 0x444b55); },
@@ -3068,7 +3120,7 @@ const CCView = (function () {
   const fistOf = (tier) => (tier >= 4 ? 0.25 : tier ? 0.18 : 0.165);
   // where a weapon of a higher tier glows: [x, y, z] by the player, or for wrapped fists (which move) one spot on the
   // knuckles of each fist, wherever the pose has them
-  const TIP = { blaster: [0.2, 0.55, 0.6], scatter: [0.2, 0.56, 0.6], flamer: [0.2, 0.5, 0.57], crossbow: [0.2, 0.57, 0.6], frost: [0.22, 0.58, 0.52], bomb: [0.2, 0.55, 0.54], lightning: [0.22, 1.0, 0.25],
+  const TIP = { sword: [0.22, 0.5, 0.97], blaster: [0.2, 0.55, 0.6], scatter: [0.2, 0.56, 0.6], flamer: [0.2, 0.5, 0.57], crossbow: [0.2, 0.57, 0.6], frost: [0.22, 0.58, 0.52], bomb: [0.2, 0.55, 0.54], lightning: [0.22, 1.0, 0.25],
     punch: (box, tier) => (box ? [0, 1].map((s) => { const d = box.len[s] + fistOf(tier) * 1.02, an = box.a[s]; return [s ? 0.27 : -0.27, 0.66 - d * Math.cos(an), -d * Math.sin(an)]; }) : null) };
   // a fighter holds both fists up by the chin and jabs as each punch lands (a swing event): left, then right, then
   // left. The snapshot's 'fire' with no punch seen holds a jab out. Gives each arm's angle and length, the jab's hand
@@ -3080,19 +3132,64 @@ const CCView = (function () {
     if (e > 0) { a[hand] += (-1.6 - a[hand]) * e; len[hand] += 0.27 * e; }
     return { a: a, len: len, e: e, hand: hand };
   }
+  // a dino: thick legs with clawed feet, a round body with a pale belly, a big head with a snout, teeth and eyes,
+  // spikes down its back (darker) and a tail that sways behind
+  function dinoBody(look, t, sw, moving, slot) {
+    const c = look.shirt, dk = look.hat;
+    for (const s of [-1, 1]) {
+      const a = s < 0 ? sw : -sw;
+      putSwing(s * 0.12, 0.34, 0, a, s * 0.12, 0.18, 0, 0.17, 0.32, 0.2, c);
+      putSwing(s * 0.12, 0.34, 0, a, s * 0.12, 0.03, 0.05, 0.19, 0.06, 0.28, dk);
+      for (const cx of [-0.05, 0.05]) putSwing(s * 0.12, 0.34, 0, a, s * 0.12 + cx, 0.03, 0.21, 0.04, 0.04, 0.05, 0xfffde7);
+    }
+    put(0, 0.54, -0.02, 0.48, 0.42, 0.42, c);
+    put(0, 0.52, 0.19, 0.32, 0.32, 0.03, look.belly);
+    // the head: skull, snout, a dark mouth line with white teeth, nostrils, eyes
+    put(0, 0.9, 0.02, 0.4, 0.32, 0.38, c);
+    put(0, 0.85, 0.28, 0.34, 0.2, 0.2, c);
+    put(0, 0.79, 0.381, 0.3, 0.025, 0.012, dk);
+    for (const tx of [-0.11, -0.04, 0.04, 0.11]) put(tx, 0.765, 0.375, 0.035, 0.04, 0.02, 0xffffff);
+    put(-0.07, 0.92, 0.381, 0.035, 0.025, 0.012, dk); put(0.07, 0.92, 0.381, 0.035, 0.025, 0.012, dk);
+    for (const s of [-1, 1]) { put(s * 0.12, 0.99, 0.2, 0.09, 0.09, 0.02, 0xffffff); put(s * 0.115, 0.985, 0.212, 0.045, 0.06, 0.01, 0x263238); put(s * 0.12, 1.06, 0.18, 0.11, 0.03, 0.05, dk); }
+    // spikes from the head down the back
+    for (const [sy, sz, sh] of [[1.1, -0.04, 0.1], [1.1, -0.14, 0.08], [0.82, -0.24, 0.1], [0.68, -0.25, 0.12], [0.54, -0.25, 0.1]]) put(0, sy, sz, 0.06, sh, sh, dk);
+    // the tail, swaying as it walks
+    const sway = Math.sin(t * (moving ? 9 : 3) + slot) * (moving ? 0.07 : 0.035);
+    for (let k = 1; k <= 4; k++) {
+      const x = sway * k, y = 0.46 - k * 0.06, z = -0.2 - k * 0.14, w = 0.32 - k * 0.055;
+      put(x, y, z, w, w * 0.8, 0.18, c);
+      put(x, y + w * 0.4 + 0.03, z, 0.05, 0.06, 0.07, dk);
+    }
+  }
+  // Getty: a grey blocky figure like a plain Roblox avatar (square legs, a wide torso in the player's colour, a
+  // blocky head with two black eyes and a smile)
+  function gettyBody(look, sw) {
+    const g = SKINS.getty.col, ink = 0x212121;
+    putSwing(-0.105, 0.34, 0, sw, -0.105, 0.17, 0, 0.2, 0.34, 0.2, g);
+    putSwing(0.105, 0.34, 0, -sw, 0.105, 0.17, 0, 0.2, 0.34, 0.2, g);
+    put(0, 0.53, 0, 0.42, 0.38, 0.22, look.shirt);
+    put(0, 0.75, 0, 0.14, 0.06, 0.12, g);
+    put(0, 0.9, 0, 0.3, 0.28, 0.28, g); put(0, 0.9, 0, 0.26, 0.3, 0.24, g);
+    put(-0.065, 0.93, 0.141, 0.04, 0.07, 0.01, ink); put(0.065, 0.93, 0.141, 0.04, 0.07, 0.01, ink);
+    put(-0.075, 0.845, 0.141, 0.03, 0.025, 0.01, ink); put(0, 0.83, 0.141, 0.12, 0.025, 0.01, ink); put(0.075, 0.845, 0.141, 0.03, 0.025, 0.01, ink);
+  }
   function drawPlayer(p, t) {
-    const look = CREW[p.slot % 4], moving = p.moving ? 1 : 0, ph = t * 11 + p.slot, sw = moving * Math.sin(ph) * 0.6;
+    const look = lookOf(p, t), moving = p.moving ? 1 : 0, ph = t * 11 + p.slot, sw = moving * Math.sin(ph) * 0.6;
     const bob = moving * Math.abs(Math.sin(ph)) * 0.04, act = p.act, tier = Math.max(0, Math.min(4, p.tier || 0));
     place(p.x, 0.1 + bob, p.z, p.rot, 1);
     if (p.down) { place(p.x, 0.1, p.z, p.rot, 1); P.multiply(Tm.makeRotationX(-1.4)); }
-    // legs, body, head, cap
-    putSwing(-0.1, 0.32, 0, sw, -0.1, 0.16, 0, 0.14, 0.32, 0.16, 0x37474f);
-    putSwing(0.1, 0.32, 0, -sw, 0.1, 0.16, 0, 0.14, 0.32, 0.16, 0x37474f);
-    put(0, 0.5, 0, 0.42, 0.36, 0.28, look.shirt);
-    put(0, 0.36, 0, 0.44, 0.06, 0.3, 0x5d4037);
-    put(0, 0.84, 0, 0.36, 0.32, 0.34, SKIN);
-    put(-0.08, 0.86, 0.172, 0.06, 0.08, 0.02, 0x263238); put(0.08, 0.86, 0.172, 0.06, 0.08, 0.02, 0x263238);
-    put(0, 1.02, -0.02, 0.4, 0.1, 0.38, look.hat); put(0, 1.0, 0.2, 0.3, 0.05, 0.12, look.hat);
+    if (look.skin === 'dino') dinoBody(look, t, sw, moving, p.slot);
+    else if (look.skin === 'getty') gettyBody(look, sw);
+    else {
+      // legs, body, head, cap
+      putSwing(-0.1, 0.32, 0, sw, -0.1, 0.16, 0, 0.14, 0.32, 0.16, 0x37474f);
+      putSwing(0.1, 0.32, 0, -sw, 0.1, 0.16, 0, 0.14, 0.32, 0.16, 0x37474f);
+      put(0, 0.5, 0, 0.42, 0.36, 0.28, look.shirt);
+      put(0, 0.36, 0, 0.44, 0.06, 0.3, 0x5d4037);
+      put(0, 0.84, 0, 0.36, 0.32, 0.34, SKIN);
+      put(-0.08, 0.86, 0.172, 0.06, 0.08, 0.02, 0x263238); put(0.08, 0.86, 0.172, 0.06, 0.08, 0.02, 0x263238);
+      put(0, 1.02, -0.02, 0.4, 0.1, 0.38, look.hat); put(0, 1.0, 0.2, 0.3, 0.05, 0.12, look.hat);
+    }
     // from the third weapon tier a cape and a star on the chest; the top tier trims the cape with gold
     if (tier >= 3) {
       const ca = 0.12 + moving * 0.3 + Math.sin(ph * 0.5) * 0.05;
@@ -3104,10 +3201,12 @@ const CCView = (function () {
     // sleeve and a bare forearm under the wraps
     const gather = act === 'chop' || act === 'mine', box = p.weapon === 'punch' && !gather ? fistPose(p, t, sw) : null;
     const armA = act === 'fire' || p.fireHold ? -1.35 : gather ? -1.7 + Math.sin(t * 30) * 0.8 : -sw * 0.8;
-    if (box) for (const s of [0, 1]) { const x = s ? 0.27 : -0.27, L = box.len[s]; putSwing(x, 0.66, 0, box.a[s], x, 0.61, 0, 0.1, 0.1, 0.12, look.shirt); putSwing(x, 0.66, 0, box.a[s], x, 0.56 - (L - 0.1) / 2, 0, 0.088, L - 0.1, 0.108, SKIN); }
+    // (Getty's arms are thick grey blocks)
+    const aw = look.skin === 'getty' ? 0.15 : 0.1;
+    if (box) for (const s of [0, 1]) { const x = s ? 0.27 : -0.27, L = box.len[s]; putSwing(x, 0.66, 0, box.a[s], x, 0.61, 0, aw, 0.1, 0.12, look.arm); putSwing(x, 0.66, 0, box.a[s], x, 0.56 - (L - 0.1) / 2, 0, aw * 0.88, L - 0.1, 0.108, look.flesh); }
     else {
-      putSwing(-0.27, 0.66, 0, armA, -0.27, 0.5, 0, 0.1, 0.3, 0.12, look.shirt);
-      putSwing(0.27, 0.66, 0, act === 'fire' || p.fireHold ? -1.35 : sw * 0.8, 0.27, 0.5, 0, 0.1, 0.3, 0.12, look.shirt);
+      putSwing(-0.27, 0.66, 0, armA, -0.27, 0.5, 0, aw, 0.3, 0.12, look.arm);
+      putSwing(0.27, 0.66, 0, act === 'fire' || p.fireHold ? -1.35 : sw * 0.8, 0.27, 0.5, 0, aw, 0.3, 0.12, look.arm);
     }
     if (gather) { putSwing(0.27, 0.66, 0, armA, 0.27, 0.4, 0.15, 0.05, 0.4, 0.05, COL.wood); putSwing(0.27, 0.66, 0, armA, 0.27, 0.25, 0.22, 0.25, 0.08, 0.08, 0x7b8794); }
     else {
@@ -3891,7 +3990,7 @@ const CCView = (function () {
   // how high a hit at (x, z) is drawn: up at a flier's body when one is right there, else at a walker's middle
   let fliers = [];   // this frame's fliers: [x, z, body height]
   function hitY(x, z) { for (const q of fliers) if (Math.abs(q[0] - x) < 0.6 && Math.abs(q[1] - z) < 0.6) return q[2]; return 0.6; }
-  const SHOT_COL = { blaster: 0xffd54f, scatter: 0xffe082, crossbow: 0x8d6e63, frost: 0x81d4fa, arrow: 0xa1887f, cannon: 0x263238, bomb: 0x263238, mortar: 0x263238, ninja: 0x455a64, glue: 0x8bc34a, wizard: 0xfff59d, fireball: 0xff9100, rocket: 0xeceff1, bees: 0xffd54f };
+  const SHOT_COL = { sword: 0xff1744, blaster: 0xffd54f, scatter: 0xffe082, crossbow: 0x8d6e63, frost: 0x81d4fa, arrow: 0xa1887f, cannon: 0x263238, bomb: 0x263238, mortar: 0x263238, ninja: 0x455a64, glue: 0x8bc34a, wizard: 0xfff59d, fireball: 0xff9100, rocket: 0xeceff1, bees: 0xffd54f };
   const SHOT_Y = { arrow: 1.25, ninja: 1.3, glue: 0.8, wizard: 1.3, frost: 0.95, rocket: 1.0, bees: 1.05 };   // tower shots start up on the tower
   const LOB_Y = { cannon: 0.8, mortar: 0.9, fireball: 1.3 };
   const FLAME = [0xff7043, 0xffb300, 0xffeb3b], BLUE_FLAME = [0x40c4ff, 0x80d8ff, 0xe1f5fe];
@@ -3937,6 +4036,13 @@ const CCView = (function () {
       }
       case 'swing': {
         const k = (e.k || '').split(':');
+        if (k[1] === 'sword') {
+          const n = e.w === 2 ? 16 : 7, arc = e.w === 2 ? Math.PI * 2 : 2.4;
+          for (let j = 0; j < n; j++) { const a = e.a - arc / 2 + arc * (j + 0.5) / n; part(e.x + Math.sin(a) * 0.95, 0.55, e.y + Math.cos(a) * 0.95, Math.sin(a) * 0.6, 0, Math.cos(a) * 0.6, 0.18, 0.18, 0.11, j % 2 ? 0xff1744 : 0xffcdd2, 0, 1); }
+          if (e.w === 2) ring({ x: e.x, z: e.y, y: 0.5, r: 1.8, c: [0xff1744, 0xffcdd2], life: 0.25, max: 0.25 });
+          if (e.w) say(e.x + Math.sin(e.a) * 0.8, e.y + Math.cos(e.a) * 0.8, 1.3, e.w === 2 ? 'SPIN!' : 'SLASH!', 0.6, '#ff5252');
+          break;
+        }
         if (k[1] !== 'punch') { burst(e.x + Math.sin(e.a) * 0.9, 0.5, e.y + Math.cos(e.a) * 0.9, 4, 0xeeeeee, 1.5, 0.06, 0.2, { glow: 1, g: 0 }); break; }
         // a punch lands: a star of sparks in front of the fist (bigger, and a POW!, for a combo punch that stuns, c);
         // a mega punch hits all round, with a ring
@@ -4094,6 +4200,7 @@ const CCView = (function () {
       f.life -= dt;
       // fireballs, wizard bolts and meteors leave a trail
       if ((f.kind === 'fireball' || f.meteor) && Math.random() < 0.8 && room(1)) { const q = flightAt(f); part(q[0], q[1], q[2], rand(-0.3, 0.3), rand(0.2, 0.8), rand(-0.3, 0.3), 0.35, 0.35, f.meteor ? 0.3 : 0.16, FLAME[(Math.random() * 3) | 0], -1, 1); }
+      if (f.kind === 'sword' && Math.random() < 0.6 && room(1)) part(f.x + rand(-0.2, 0.2), f.y, f.z + rand(-0.2, 0.2), 0, 0.2, 0, 0.25, 0.25, 0.07, Math.random() < 0.5 ? 0xff1744 : 0xff8a80, 0, 1);
       if (f.kind === 'wizard' && Math.random() < 0.5 && room(1)) part(f.x, f.y, f.z, 0, 0.3, 0, 0.25, 0.25, 0.08, 0xffe082, 0, 1);
       if (f.meteor && f.life <= 0) { fx({ e: 'boom', x: f.tx, y: f.tz, r: f.r }); burst(f.tx, 0.4, f.tz, 10, [0x5d4037, 0x3e2723, 0x795548], 3, 0.16, 0.8); ring({ x: f.tx, z: f.tz, y: 0.3, r: f.r * 1.3, c: [0xff7043, 0xffb300, 0xffeb3b], life: 0.4, max: 0.4 }); camState.shake = Math.max(camState.shake, 0.4); }
     }
@@ -4172,6 +4279,8 @@ const CCView = (function () {
         else if (f.kind === 'bees') { put(0, 0, 0, 0.15, 0.13, 0.18, f.c); put(0, 0, -0.01, 0.154, 0.134, 0.05, 0x212121); put(0, 0, 0.1, 0.1, 0.1, 0.04, 0x212121); if (Math.sin(f.t * 60 + f.seed) > -0.3) put(0, 0.08, -0.02, 0.26, 0.012, 0.09, 0xffffff); }
         else if (f.kind === 'glue') { put(0, 0, 0, 0.2, 0.16, 0.2, f.c); put(0, 0.02, 0, 0.12, 0.12, 0.12, 0xccff90); }
         else if (f.kind === 'wizard') { put(0, 0, 0, 0.18, 0.18, 0.18, f.c); put(0, 0, 0, 0.1, 0.1, 0.1, 0xffffff); }
+        // a sword's crescent wave: a glowing red arc, bowed forward, with a pale core
+        else if (f.kind === 'sword') { for (let j = -3; j <= 3; j++) { const ox2 = j * 0.11, oz2 = -j * j * 0.022; put(ox2, 0, oz2, 0.12, 0.2 - Math.abs(j) * 0.02, 0.07, f.c); if (Math.abs(j) < 3) put(ox2, 0.01, oz2 + 0.02, 0.08, 0.1, 0.04, 0xffcdd2); } }
         else {
           const long = f.kind === 'crossbow' || f.kind === 'arrow' || (f.kind === 'frost' && f.tower);
           put(0, 0, 0, long ? 0.05 : 0.1, long ? 0.05 : 0.1, long ? 0.42 : 0.24, f.c);
@@ -4348,7 +4457,7 @@ const CCView = (function () {
       octx.font = '700 12px Nunito, system-ui, sans-serif';
       octx.lineWidth = 3; octx.strokeStyle = 'rgba(20,25,40,.6)';
       const label = p.down ? '💫 ' + Math.ceil(p.down) : p.name;
-      octx.strokeText(label, sx, sy); octx.fillStyle = '#' + CREW[p.slot % 4].shirt.toString(16).padStart(6, '0'); octx.fillText(label, sx, sy);
+      octx.strokeText(label, sx, sy); octx.fillStyle = cssHex(lookOf(p, time).shirt); octx.fillText(label, sx, sy);
     }
     octx.font = '800 15px Nunito, system-ui, sans-serif';
     for (const p of popups) {
@@ -4394,7 +4503,7 @@ const CCView = (function () {
   function stats() { return { statics: statics ? statics.count : 0, dyn: dyn ? dyn.count : 0, glow: glow ? glow.count : 0, ghosts: ghostMesh ? ghostMesh.count : 0, parts: parts.length, partCap: partCap, flights: flights.length, rings: rings.length, clouds: clouds.length, lite: fxLite, calls: R ? R.info.render.calls : 0, tris: R ? R.info.render.triangles : 0 }; }
   function clearFx() { parts.length = 0; flights.length = 0; zaps.length = 0; rays.length = 0; rings.length = 0; clouds.length = 0; jets.length = 0; swirls.length = 0; popups.length = 0; punches.clear(); spins.clear(); chopKind.clear(); }
 
-  return { init: init, autoQuality: autoQuality, quality: () => ({ ratio: R ? R.getPixelRatio() : 0, shadows: R ? R.shadowMap.enabled : false, steps: perf.steps }), resize: resize, setMap: setMap, rebuild: rebuild, frame: frame, fx: fx, pick: pick, zoom: zoom, setGhost: setGhost, setSelected: setSelected, snapCamera: snapCamera, stats: stats, clearFx: clearFx, CREW: CREW, THEMES: THEMES, get camZoom() { return camState.zoom; } };
+  return { init: init, autoQuality: autoQuality, quality: () => ({ ratio: R ? R.getPixelRatio() : 0, shadows: R ? R.shadowMap.enabled : false, steps: perf.steps }), resize: resize, setMap: setMap, rebuild: rebuild, frame: frame, fx: fx, pick: pick, zoom: zoom, setGhost: setGhost, setSelected: setSelected, snapCamera: snapCamera, stats: stats, clearFx: clearFx, CREW: CREW, SKINS: SKINS, SKIN_ORDER: SKIN_ORDER, PALETTE: PALETTE, okColour: okColour, lookCss: lookCss, THEMES: THEMES, get camZoom() { return camState.zoom; } };
 })();
 const MAPS = [{"id":"meadow","name":"Meadow Loop","tier":"Beginner","theme":"meadow","w":31,"h":21,"seed":101,"blurb":"One long, winding road. A good place to start.","paths":[[[0,3],[5,3],[5,17],[9,17],[9,4],[24,4],[24,16],[20,16],[20,10],[18,10]]],"water":[{"lake":[14,15,2.2]},{"lake":[28,9,1.6]}],"trees":0.1,"rocks":0.03,"woods":[[0,8,3,20,0.35],[26,17,30,20,0.3]]},{"id":"bridges","name":"Twin Bridges","tier":"Beginner","theme":"meadow","w":31,"h":21,"seed":202,"blurb":"Two roads over two rivers, one from each side.","paths":[[[0,4],[4,4],[4,16],[10,16],[10,10],[12,10]],[[30,16],[26,16],[26,4],[20,4],[20,10],[18,10]]],"water":[{"river":[[7,0],[7,20]],"width":2},{"river":[[23,0],[23,20]],"width":2}],"trees":0.09,"rocks":0.03},{"id":"pumpkin","name":"Pumpkin Patch","tier":"Intermediate","theme":"autumn","w":31,"h":21,"seed":303,"blurb":"Zig-zag roads from the north and the south.","paths":[[[3,0],[3,6],[8,6],[8,1],[12,1],[12,5],[15,5],[15,7]],[[27,20],[27,14],[22,14],[22,19],[18,19],[18,15],[15,15],[15,13]]],"water":[{"lake":[26,5,2.4]},{"lake":[4,15,2.4]}],"trees":0.12,"rocks":0.04},{"id":"frozen","name":"Frozen Lake","tier":"Intermediate","theme":"snow","w":31,"h":21,"seed":404,"blurb":"Icy roads round two frozen lakes.","paths":[[[0,16],[8,16],[8,12],[4,12],[4,7],[10,7],[10,10],[12,10]],[[26,0],[26,6],[21,6],[21,2],[15,2],[15,7]]],"water":[{"lake":[3,2.5,2.2]},{"lake":[24,15,3.2]}],"trees":0.09,"rocks":0.05},{"id":"canyon","name":"Desert Canyon","tier":"Advanced","theme":"desert","w":31,"h":21,"seed":505,"blurb":"Three roads through the sand. Short and fast.","paths":[[[0,6],[6,6],[6,14],[10,14],[10,10],[12,10]],[[8,0],[8,3],[15,3],[15,7]],[[30,15],[24,15],[24,7],[21,7],[21,10],[18,10]]],"water":[{"lake":[27,3,1.8]}],"trees":0.04,"rocks":0.08},{"id":"haunted","name":"Haunted Woods","tier":"Advanced","theme":"haunted","w":31,"h":21,"seed":606,"blurb":"Dark woods with three roads. Watch out for shadows.","paths":[[[28,0],[28,5],[19,5],[19,2],[15,2],[15,7]],[[3,20],[3,17],[10,17],[10,15],[15,15],[15,13]],[[0,3],[3,3],[3,10],[12,10]]],"water":[{"lake":[26,14,2.6]}],"trees":0.16,"rocks":0.03,"woods":[[7,0,12,3,0.5],[18,17,30,20,0.45],[5,18,9,20,0.45]]},{"id":"lava","name":"Lava Lands","tier":"Expert","theme":"lava","w":31,"h":21,"seed":707,"blurb":"Four roads between rivers of lava.","paths":[[[10,0],[10,4],[15,4],[15,7]],[[20,20],[20,16],[15,16],[15,13]],[[0,14],[5,14],[5,10],[12,10]],[[30,6],[25,6],[25,10],[18,10]]],"water":[{"river":[[0,2],[7,7]],"width":2},{"river":[[23,13],[30,18]],"width":2},{"lake":[26,1.5,1.8]},{"lake":[3,19,1.8]}],"trees":0.03,"rocks":0.1},{"id":"winds","name":"Four Winds","tier":"Expert","theme":"dusk","w":31,"h":21,"seed":808,"blurb":"Four short roads from every side. The hardest!","paths":[[[11,0],[11,3],[15,3],[15,7]],[[19,20],[19,17],[15,17],[15,13]],[[0,6],[4,6],[4,10],[12,10]],[[30,14],[26,14],[26,10],[18,10]]],"water":[{"lake":[26,3,2]},{"lake":[4,16,2]}],"trees":0.08,"rocks":0.04}];
 const ROUNDS = [{"n":1,"groups":[{"z":"walker","n":7,"every":0.94,"after":0}]},{"n":2,"groups":[{"z":"walker","n":7,"every":0.93,"after":0}]},{"n":3,"groups":[{"z":"walker","n":8,"every":0.92,"after":0}]},{"n":4,"groups":[{"z":"walker","n":6,"every":0.92,"after":0},{"z":"runner","n":5,"every":1.4,"after":4}],"note":"Runners! They are fast."},{"n":5,"groups":[{"z":"walker","n":7,"every":0.91,"after":0},{"z":"runner","n":2,"every":1.18,"after":3}]},{"n":6,"groups":[{"z":"walker","n":7,"every":0.9,"after":0},{"z":"runner","n":2,"every":1.17,"after":3}]},{"n":7,"groups":[{"z":"walker","n":8,"every":0.89,"after":0},{"z":"runner","n":2,"every":1.16,"after":3}]},{"n":8,"groups":[{"z":"walker","n":8,"every":0.88,"after":0},{"z":"runner","n":3,"every":1.15,"after":3},{"z":"brute","n":2,"every":1.4,"after":4}],"note":"A brute: big and tough. Wind cannot move it."},{"n":9,"groups":[{"z":"walker","n":8,"every":0.87,"after":0},{"z":"runner","n":3,"every":1.14,"after":3},{"z":"brute","n":1,"every":2.82,"after":5}]},{"n":10,"groups":[{"z":"walker","n":9,"every":0.87,"after":0},{"z":"runner","n":3,"every":1.12,"after":3},{"z":"brute","n":1,"every":2.8,"after":5}]},{"n":11,"groups":[{"z":"walker","n":10,"every":0.86,"after":0},{"z":"runner","n":3,"every":1.11,"after":3},{"z":"knight","n":5,"every":1.4,"after":4},{"z":"brute","n":1,"every":2.78,"after":5}],"note":"Knights wear armour: arrows bounce off. Bombs and lightning get through."},{"n":12,"groups":[{"z":"walker","n":10,"every":0.85,"after":0},{"z":"runner","n":3,"every":1.1,"after":3},{"z":"knight","n":7,"every":1.36,"after":3},{"z":"brute","n":1,"every":2.76,"after":5}]},{"n":13,"groups":[{"z":"walker","n":10,"every":0.84,"after":0},{"z":"runner","n":3,"every":1.09,"after":3},{"z":"knight","n":5,"every":1.34,"after":3},{"z":"brute","n":1,"every":2.74,"after":5}]},{"n":14,"groups":[{"z":"walker","n":11,"every":0.83,"after":0},{"z":"runner","n":4,"every":1.08,"after":3},{"z":"spitter","n":5,"every":1.4,"after":4},{"z":"knight","n":7,"every":1.33,"after":3},{"z":"brute","n":1,"every":2.72,"after":5}],"note":"Spitters spit slime that jams towers. Water washes them away."},{"n":15,"groups":[{"z":"walker","n":12,"every":0.82,"after":0},{"z":"runner","n":6,"every":1.07,"after":3},{"z":"knight","n":6,"every":1.32,"after":3},{"z":"brute","n":1,"every":2.7,"after":5},{"z":"spitter","n":13,"every":0.82,"after":6}],"note":"A crowd of spitters!"},{"n":16,"groups":[{"z":"walker","n":12,"every":0.81,"after":0},{"z":"runner","n":6,"every":1.06,"after":3},{"z":"bomber","n":5,"every":1.4,"after":4},{"z":"knight","n":8,"every":1.3,"after":3},{"z":"brute","n":1,"every":2.68,"after":5}],"note":"Bombers blow up when they fall: towers close by get jammed."},{"n":17,"groups":[{"z":"walker","n":12,"every":0.81,"after":0},{"z":"runner","n":7,"every":1.05,"after":3},{"z":"bomber","n":6,"every":1.29,"after":3},{"z":"brute","n":2,"every":2.66,"after":5},{"z":"runner","n":19,"every":0.15,"after":8}],"note":"A rush!"},{"n":18,"groups":[{"z":"walker","n":13,"every":0.8,"after":0},{"z":"runner","n":7,"every":1.04,"after":3},{"z":"shadow","n":5,"every":1.4,"after":4},{"z":"shadow","n":8,"every":1.28,"after":3},{"z":"brute","n":2,"every":2.64,"after":5}],"note":"Shadow zombies! Most towers cannot see them: build a Ninja Dojo or a Lantern, or upgrade for shadow sight."},{"n":19,"groups":[{"z":"walker","n":13,"every":0.79,"after":0},{"z":"runner","n":7,"every":1.03,"after":3},{"z":"spitter","n":7,"every":1.26,"after":3},{"z":"brute","n":2,"every":2.62,"after":5}]},{"n":20,"groups":[{"z":"walker","n":13,"every":0.78,"after":0},{"z":"runner","n":8,"every":1.01,"after":3},{"z":"bomber","n":6,"every":1.25,"after":3},{"z":"brute","n":2,"every":2.6,"after":5},{"z":"king","n":1,"every":12,"after":3}],"note":"The Zombie King is coming!"},{"n":21,"groups":[{"z":"walker","n":14,"every":0.77,"after":0},{"z":"runner","n":8,"every":1,"after":3},{"z":"shadow","n":8,"every":1.23,"after":3},{"z":"brute","n":2,"every":2.58,"after":5}]},{"n":22,"groups":[{"z":"walker","n":14,"every":0.76,"after":0},{"z":"runner","n":8,"every":0.99,"after":3},{"z":"ghost","n":5,"every":1.4,"after":4},{"z":"knight","n":6,"every":1.22,"after":3},{"z":"brute","n":2,"every":2.56,"after":5}],"note":"Ghosts fly! Cannons, mortars and spikes cannot reach fliers. Light, wind and rockets are best."},{"n":23,"groups":[{"z":"walker","n":15,"every":0.75,"after":0},{"z":"runner","n":8,"every":0.98,"after":3},{"z":"bomber","n":8,"every":1.21,"after":3},{"z":"brute","n":2,"every":2.54,"after":5},{"z":"ghost","n":13,"every":0.91,"after":4}],"note":"An air raid! Only towers that hit fliers can help: rockets, wind, lightning, light, arrows and bees."},{"n":24,"groups":[{"z":"walker","n":15,"every":0.75,"after":0},{"z":"runner","n":9,"every":0.97,"after":3},{"z":"frosty","n":5,"every":1.4,"after":4},{"z":"shadow","n":8,"every":1.19,"after":3},{"z":"brute","n":3,"every":2.52,"after":5}],"note":"Frosties: ice does nothing, fire melts them."},{"n":25,"groups":[{"z":"walker","n":16,"every":0.74,"after":0},{"z":"runner","n":9,"every":0.96,"after":3},{"z":"balloon","n":2,"every":1.4,"after":4},{"z":"knight","n":8,"every":1.18,"after":3},{"z":"brute","n":3,"every":2.5,"after":5},{"z":"spitter","n":17,"every":0.74,"after":6}],"note":"Balloon Brutes float in. Pop the balloons and a brute drops onto the road! A crowd of spitters!"},{"n":26,"groups":[{"z":"walker","n":16,"every":0.73,"after":0},{"z":"runner","n":9,"every":0.95,"after":3},{"z":"blaze","n":5,"every":1.4,"after":4},{"z":"bomber","n":7,"every":1.17,"after":3},{"z":"brute","n":3,"every":2.48,"after":5}],"note":"Blazes: fire does nothing. Water and ice put them out."},{"n":27,"groups":[{"z":"walker","n":17,"every":0.72,"after":0},{"z":"runner","n":10,"every":0.94,"after":3},{"z":"shadow","n":8,"every":1.15,"after":3},{"z":"brute","n":3,"every":2.46,"after":5},{"z":"runner","n":24,"every":0.15,"after":8}],"note":"A rush!"},{"n":28,"groups":[{"z":"walker","n":17,"every":0.71,"after":0},{"z":"runner","n":10,"every":0.93,"after":3},{"z":"digger","n":5,"every":1.4,"after":4},{"z":"blaze","n":8,"every":1.14,"after":3},{"z":"brute","n":3,"every":2.44,"after":5}],"note":"Diggers tunnel under the road. A Geyser flushes them out."},{"n":29,"groups":[{"z":"walker","n":17,"every":0.7,"after":0},{"z":"runner","n":10,"every":0.91,"after":3},{"z":"spitter","n":9,"every":1.13,"after":3},{"z":"brute","n":3,"every":2.42,"after":5},{"z":"knight","n":19,"every":0.98,"after":5}],"note":"An armour wave: bombs and lightning get through!"},{"n":30,"groups":[{"z":"walker","n":18,"every":0.7,"after":0},{"z":"runner","n":10,"every":0.9,"after":3},{"z":"blob","n":5,"every":1.4,"after":4},{"z":"shadow","n":12,"every":1.11,"after":3},{"z":"shadow","n":11,"every":1.11,"after":6},{"z":"brute","n":3,"every":2.4,"after":5}],"note":"Blobs split into three little blobs. Poison does nothing to slime."},{"n":31,"groups":[{"z":"walker","n":19,"every":0.69,"after":0},{"z":"runner","n":11,"every":0.89,"after":3},{"z":"blaze","n":14,"every":1.1,"after":3},{"z":"bomber","n":10,"every":1.1,"after":6},{"z":"brute","n":4,"every":2.38,"after":5}]},{"n":32,"groups":[{"z":"walker","n":19,"every":0.68,"after":0},{"z":"runner","n":11,"every":0.88,"after":3},{"z":"shield","n":5,"every":1.4,"after":4},{"z":"knight","n":12,"every":1.08,"after":3},{"z":"shadow","n":14,"every":1.08,"after":6},{"z":"brute","n":4,"every":2.36,"after":5}],"note":"Shield bearers block shots from the front. Bombs, lightning and light go round."},{"n":33,"groups":[{"z":"walker","n":19,"every":0.67,"after":0},{"z":"runner","n":11,"every":0.87,"after":3},{"z":"shadow","n":12,"every":1.07,"after":3},{"z":"knight","n":14,"every":1.07,"after":6},{"z":"brute","n":4,"every":2.34,"after":5},{"z":"balloon","n":16,"every":0.8,"after":4},{"z":"ghost","n":11,"every":1,"after":8}],"note":"An air raid! Only towers that hit fliers can help: rockets, wind, lightning, light, arrows and bees."},{"n":34,"groups":[{"z":"walker","n":20,"every":0.66,"after":0},{"z":"runner","n":12,"every":0.86,"after":3},{"z":"shaman","n":5,"every":1.4,"after":4},{"z":"blaze","n":13,"every":1.06,"after":3},{"z":"balloon","n":11,"every":1.06,"after":6},{"z":"brute","n":4,"every":2.32,"after":5}],"note":"Shamans heal the zombies near them, but poisoned zombies cannot heal!"},{"n":35,"groups":[{"z":"walker","n":21,"every":0.65,"after":0},{"z":"runner","n":12,"every":0.85,"after":3},{"z":"shaman","n":11,"every":1.04,"after":3},{"z":"ghost","n":12,"every":1.04,"after":6},{"z":"brute","n":4,"every":2.3,"after":5},{"z":"shadow","n":20,"every":0.65,"after":6}],"note":"A crowd of shadows!"},{"n":36,"groups":[{"z":"walker","n":21,"every":0.64,"after":0},{"z":"bat","n":12,"every":0.84,"after":3},{"z":"bat","n":5,"every":1.4,"after":4},{"z":"shadow","n":12,"every":1.03,"after":3},{"z":"blaze","n":15,"every":1.03,"after":6},{"z":"brute","n":4,"every":2.28,"after":5}],"note":"Bats: tiny, fast fliers. Wind and lightning knock them out."},{"n":37,"groups":[{"z":"walker","n":21,"every":0.64,"after":0},{"z":"runner","n":12,"every":0.83,"after":3},{"z":"balloon","n":12,"every":1.02,"after":3},{"z":"shaman","n":15,"every":1.02,"after":6},{"z":"brute","n":4,"every":2.26,"after":5},{"z":"bat","n":29,"every":0.15,"after":8}],"note":"A rush!"},{"n":38,"groups":[{"z":"walker","n":22,"every":0.63,"after":0},{"z":"bat","n":13,"every":0.82,"after":3},{"z":"mummy","n":2,"every":1.4,"after":4},{"z":"blob","n":14,"every":1,"after":3},{"z":"blob","n":13,"every":1,"after":6},{"z":"brute","n":5,"every":2.24,"after":5}],"note":"Mummies heal themselves. Burn them, or poison them!"},{"n":39,"groups":[{"z":"walker","n":22,"every":0.62,"after":0},{"z":"runner","n":13,"every":0.8,"after":3},{"z":"shadow","n":12,"every":0.99,"after":3},{"z":"bomber","n":13,"every":0.99,"after":6},{"z":"brute","n":5,"every":2.22,"after":5},{"z":"shadow","n":11,"every":0.87,"after":5},{"z":"ghost","n":11,"every":0.87,"after":8}],"note":"A spirit wave: light hurts them most!"},{"n":40,"groups":[{"z":"walker","n":23,"every":0.61,"after":0},{"z":"bat","n":13,"every":0.79,"after":3},{"z":"ghost","n":15,"every":0.98,"after":3},{"z":"spitter","n":15,"every":0.98,"after":6},{"z":"brute","n":5,"every":2.2,"after":5},{"z":"mummy","n":1,"every":1.6,"after":7},{"z":"witch","n":1,"every":12,"after":3}],"note":"The Swamp Witch flies in! Only towers that hit fliers can stop her: rockets, lightning, light and wind."},{"n":41,"groups":[{"z":"walker","n":23,"every":0.61,"after":0},{"z":"runner","n":14,"every":0.8,"after":3},{"z":"digger","n":13,"every":0.98,"after":3},{"z":"spitter","n":13,"every":0.98,"after":6},{"z":"brute","n":5,"every":2.22,"after":5}]},{"n":42,"groups":[{"z":"walker","n":22,"every":0.62,"after":0},{"z":"bat","n":13,"every":0.8,"after":3},{"z":"skeleton","n":5,"every":1.4,"after":4},{"z":"shadow","n":16,"every":0.99,"after":3},{"z":"blob","n":15,"every":0.99,"after":6},{"z":"brute","n":5,"every":2.25,"after":5},{"z":"mummy","n":2,"every":1.67,"after":7}],"note":"Skeletons get up again once. Bombs and light break bones."},{"n":43,"groups":[{"z":"walker","n":23,"every":0.62,"after":0},{"z":"runner","n":13,"every":0.81,"after":3},{"z":"shadow","n":13,"every":0.99,"after":3},{"z":"balloon","n":14,"every":0.99,"after":6},{"z":"brute","n":5,"every":2.28,"after":5},{"z":"balloon","n":18,"every":0.75,"after":4},{"z":"balloon","n":12,"every":0.93,"after":8}],"note":"An air raid! Only towers that hit fliers can help: rockets, wind, lightning, light, arrows and bees."},{"n":44,"groups":[{"z":"walker","n":23,"every":0.63,"after":0},{"z":"bat","n":13,"every":0.81,"after":3},{"z":"gargoyle","n":2,"every":1.4,"after":4},{"z":"blaze","n":15,"every":1,"after":3},{"z":"balloon","n":13,"every":1,"after":6},{"z":"brute","n":5,"every":2.3,"after":5},{"z":"mummy","n":2,"every":1.74,"after":7}],"note":"Gargoyles: flying stone. Arrows bounce off; rockets and lightning crack them."},{"n":45,"groups":[{"z":"walker","n":23,"every":0.63,"after":0},{"z":"runner","n":14,"every":0.82,"after":3},{"z":"shadow","n":15,"every":1.01,"after":3},{"z":"frosty","n":13,"every":1.01,"after":6},{"z":"brute","n":5,"every":2.33,"after":5},{"z":"blaze","n":21,"every":0.63,"after":6}],"note":"A crowd of blazes!"},{"n":46,"groups":[{"z":"walker","n":22,"every":0.64,"after":0},{"z":"bat","n":13,"every":0.83,"after":3},{"z":"giant","n":1,"every":4,"after":4},{"z":"bomber","n":15,"every":1.02,"after":3},{"z":"shield","n":14,"every":1.02,"after":6},{"z":"brute","n":5,"every":2.36,"after":5},{"z":"mummy","n":2,"every":1.82,"after":7}],"note":"A giant! It stomps towers still."},{"n":47,"groups":[{"z":"walker","n":22,"every":0.64,"after":0},{"z":"runner","n":13,"every":0.83,"after":3},{"z":"balloon","n":13,"every":1.02,"after":3},{"z":"blob","n":14,"every":1.02,"after":6},{"z":"brute","n":5,"every":2.4,"after":5},{"z":"bat","n":29,"every":0.17,"after":8}],"note":"A rush!"},{"n":48,"groups":[{"z":"walker","n":22,"every":0.65,"after":0},{"z":"bat","n":13,"every":0.84,"after":3},{"z":"vulture","n":5,"every":1.4,"after":4},{"z":"shadow","n":14,"every":1.03,"after":3},{"z":"gargoyle","n":12,"every":1.03,"after":6},{"z":"brute","n":5,"every":2.43,"after":5},{"z":"mummy","n":2,"every":1.9,"after":7},{"z":"giant","n":1,"every":5.95,"after":9}],"note":"Vultures swoop in fast from the sky. Wind and lightning bring them down."},{"n":49,"groups":[{"z":"walker","n":21,"every":0.65,"after":0},{"z":"runner","n":13,"every":0.85,"after":3},{"z":"knight","n":13,"every":1.04,"after":3},{"z":"frosty","n":13,"every":1.04,"after":6},{"z":"brute","n":5,"every":2.46,"after":5},{"z":"shaman","n":10,"every":0.91,"after":5},{"z":"mummy","n":10,"every":0.91,"after":8}],"note":"A healing wave: poison stops them healing!"},{"n":50,"groups":[{"z":"walker","n":18,"every":0.78,"after":0},{"z":"bat","n":11,"every":1.02,"after":3},{"z":"ghost","n":9,"every":1.25,"after":3},{"z":"knight","n":11,"every":1.25,"after":6},{"z":"brute","n":4,"every":2.99,"after":5},{"z":"mummy","n":2,"every":2.39,"after":7},{"z":"king","n":2,"every":12,"after":3}],"note":"Two kings this time. From now on zombies come as elites (they glow): fewer, but tougher, and worth more coins."},{"n":51,"groups":[{"z":"walker","n":19,"every":0.77,"after":0},{"z":"runner","n":11,"every":1.01,"after":3},{"z":"shadow","n":11,"every":1.24,"after":3},{"z":"digger","n":11,"every":1.24,"after":6},{"z":"brute","n":4,"every":2.96,"after":5}]},{"n":52,"groups":[{"z":"walker","n":19,"every":0.76,"after":0},{"z":"vulture","n":11,"every":0.99,"after":3},{"z":"gargoyle","n":10,"every":1.22,"after":3},{"z":"frosty","n":12,"every":1.22,"after":6},{"z":"brute","n":5,"every":2.94,"after":5},{"z":"mummy","n":2,"every":2.4,"after":7},{"z":"giant","n":1,"every":7.51,"after":9}]},{"n":53,"groups":[{"z":"walker","n":19,"every":0.75,"after":0},{"z":"runner","n":11,"every":0.98,"after":3},{"z":"bomber","n":11,"every":1.2,"after":3},{"z":"bomber","n":11,"every":1.2,"after":6},{"z":"brute","n":5,"every":2.92,"after":5},{"z":"ghost","n":15,"every":0.9,"after":4},{"z":"vulture","n":10,"every":1.13,"after":8}],"note":"An air raid! Only towers that hit fliers can help: rockets, wind, lightning, light, arrows and bees."},{"n":54,"groups":[{"z":"walker","n":19,"every":0.74,"after":0},{"z":"bat","n":11,"every":0.96,"after":3},{"z":"shadow","n":11,"every":1.19,"after":3},{"z":"bomber","n":10,"every":1.19,"after":6},{"z":"brute","n":5,"every":2.9,"after":5},{"z":"mummy","n":2,"every":2.42,"after":7}]},{"n":55,"groups":[{"z":"walker","n":20,"every":0.73,"after":0},{"z":"runner","n":12,"every":0.95,"after":3},{"z":"shaman","n":12,"every":1.17,"after":3},{"z":"shaman","n":13,"every":1.17,"after":6},{"z":"brute","n":5,"every":2.88,"after":5},{"z":"digger","n":18,"every":0.73,"after":6}],"note":"A crowd of diggers!"},{"n":56,"groups":[{"z":"walker","n":20,"every":0.72,"after":0},{"z":"vulture","n":12,"every":0.94,"after":3},{"z":"spitter","n":11,"every":1.15,"after":3},{"z":"digger","n":11,"every":1.15,"after":6},{"z":"brute","n":5,"every":2.86,"after":5},{"z":"mummy","n":2,"every":2.43,"after":7},{"z":"giant","n":1,"every":7.6,"after":9}]},{"n":57,"groups":[{"z":"walker","n":20,"every":0.71,"after":0},{"z":"runner","n":12,"every":0.92,"after":3},{"z":"shadow","n":11,"every":1.14,"after":3},{"z":"shaman","n":11,"every":1.14,"after":6},{"z":"brute","n":5,"every":2.84,"after":5},{"z":"bat","n":25,"every":0.23,"after":8}],"note":"A rush!"},{"n":58,"groups":[{"z":"walker","n":20,"every":0.7,"after":0},{"z":"bat","n":12,"every":0.91,"after":3},{"z":"blob","n":11,"every":1.12,"after":3},{"z":"spitter","n":13,"every":1.12,"after":6},{"z":"brute","n":5,"every":2.81,"after":5},{"z":"mummy","n":3,"every":2.45,"after":7}]},{"n":59,"groups":[{"z":"walker","n":20,"every":0.69,"after":0},{"z":"runner","n":12,"every":0.89,"after":3},{"z":"vulture","n":13,"every":1.1,"after":3},{"z":"gargoyle","n":11,"every":1.1,"after":6},{"z":"brute","n":5,"every":2.79,"after":5},{"z":"gargoyle","n":9,"every":0.96,"after":5},{"z":"knight","n":9,"every":0.96,"after":8}],"note":"A stone wave: rockets, bombs and lightning crack stone!"},{"n":60,"groups":[{"z":"walker","n":21,"every":0.68,"after":0},{"z":"vulture","n":12,"every":0.88,"after":3},{"z":"shadow","n":11,"every":1.08,"after":3},{"z":"frosty","n":12,"every":1.08,"after":6},{"z":"knight","n":11,"every":1.08,"after":9},{"z":"brute","n":5,"every":2.77,"after":5},{"z":"mummy","n":3,"every":2.46,"after":7},{"z":"giant","n":1,"every":7.69,"after":9},{"z":"colossus","n":1,"every":12,"after":3}],"note":"The Colossus!"},{"n":61,"groups":[{"z":"walker","n":21,"every":0.67,"after":0},{"z":"runner","n":12,"every":0.87,"after":3},{"z":"blaze","n":13,"every":1.07,"after":3},{"z":"blaze","n":13,"every":1.07,"after":6},{"z":"knight","n":11,"every":1.07,"after":9},{"z":"brute","n":5,"every":2.75,"after":5}]},{"n":62,"groups":[{"z":"walker","n":21,"every":0.65,"after":0},{"z":"bat","n":12,"every":0.85,"after":3},{"z":"skeleton","n":12,"every":1.05,"after":3},{"z":"ghost","n":11,"every":1.05,"after":6},{"z":"shaman","n":11,"every":1.05,"after":9},{"z":"brute","n":5,"every":2.72,"after":5},{"z":"mummy","n":3,"every":2.48,"after":7}]},{"n":63,"groups":[{"z":"walker","n":21,"every":0.64,"after":0},{"z":"runner","n":13,"every":0.84,"after":3},{"z":"shadow","n":11,"every":1.03,"after":3},{"z":"gargoyle","n":13,"every":1.03,"after":6},{"z":"vulture","n":12,"every":1.03,"after":9},{"z":"brute","n":5,"every":2.7,"after":5},{"z":"balloon","n":16,"every":0.77,"after":4},{"z":"balloon","n":11,"every":0.97,"after":8}],"note":"An air raid! Only towers that hit fliers can help: rockets, wind, lightning, light, arrows and bees."},{"n":64,"groups":[{"z":"walker","n":22,"every":0.63,"after":0},{"z":"vulture","n":13,"every":0.82,"after":3},{"z":"frosty","n":12,"every":1.01,"after":3},{"z":"skeleton","n":13,"every":1.01,"after":6},{"z":"shadow","n":13,"every":1.01,"after":9},{"z":"brute","n":5,"every":2.68,"after":5},{"z":"mummy","n":3,"every":2.49,"after":7},{"z":"giant","n":1,"every":7.79,"after":9}]},{"n":65,"groups":[{"z":"walker","n":22,"every":0.62,"after":0},{"z":"runner","n":13,"every":0.81,"after":3},{"z":"shield","n":14,"every":0.99,"after":3},{"z":"blob","n":13,"every":0.99,"after":6},{"z":"shadow","n":13,"every":0.99,"after":9},{"z":"brute","n":5,"every":2.66,"after":5},{"z":"frosty","n":20,"every":0.62,"after":6}],"note":"A crowd of frostys!"},{"n":66,"groups":[{"z":"walker","n":22,"every":0.61,"after":0},{"z":"bat","n":13,"every":0.79,"after":3},{"z":"shadow","n":14,"every":0.98,"after":3},{"z":"blaze","n":14,"every":0.98,"after":6},{"z":"shaman","n":13,"every":0.98,"after":9},{"z":"brute","n":6,"every":2.63,"after":5},{"z":"mummy","n":3,"every":2.51,"after":7}]},{"n":67,"groups":[{"z":"walker","n":22,"every":0.6,"after":0},{"z":"runner","n":13,"every":0.78,"after":3},{"z":"ghost","n":11,"every":0.96,"after":3},{"z":"shadow","n":13,"every":0.96,"after":6},{"z":"shield","n":12,"every":0.96,"after":9},{"z":"brute","n":6,"every":2.61,"after":5},{"z":"bat","n":28,"every":0.24,"after":8}],"note":"A rush!"},{"n":68,"groups":[{"z":"walker","n":23,"every":0.59,"after":0},{"z":"vulture","n":13,"every":0.76,"after":3},{"z":"digger","n":13,"every":0.94,"after":3},{"z":"knight","n":12,"every":0.94,"after":6},{"z":"vulture","n":13,"every":0.94,"after":9},{"z":"brute","n":6,"every":2.59,"after":5},{"z":"mummy","n":3,"every":2.52,"after":7},{"z":"giant","n":1,"every":7.89,"after":9}]},{"n":69,"groups":[{"z":"walker","n":23,"every":0.58,"after":0},{"z":"runner","n":13,"every":0.75,"after":3},{"z":"shadow","n":14,"every":0.92,"after":3},{"z":"spitter","n":14,"every":0.92,"after":6},{"z":"ghost","n":12,"every":0.92,"after":9},{"z":"brute","n":6,"every":2.56,"after":5},{"z":"blaze","n":10,"every":0.81,"after":5},{"z":"bomber","n":10,"every":0.81,"after":8}],"note":"A fire wave: water and ice put them out!"},{"n":70,"groups":[{"z":"walker","n":23,"every":0.56,"after":0},{"z":"bat","n":14,"every":0.73,"after":3},{"z":"bomber","n":13,"every":0.9,"after":3},{"z":"frosty","n":12,"every":0.9,"after":6},{"z":"skeleton","n":13,"every":0.9,"after":9},{"z":"brute","n":6,"every":2.54,"after":5},{"z":"mummy","n":3,"every":2.54,"after":7},{"z":"witch","n":2,"every":12,"after":3}],"note":"Two witches!"},{"n":71,"groups":[{"z":"walker","n":23,"every":0.55,"after":0},{"z":"runner","n":14,"every":0.72,"after":3},{"z":"balloon","n":12,"every":0.88,"after":3},{"z":"frosty","n":14,"every":0.88,"after":6},{"z":"skeleton","n":12,"every":0.88,"after":9},{"z":"brute","n":6,"every":2.52,"after":5}]},{"n":72,"groups":[{"z":"walker","n":23,"every":0.54,"after":0},{"z":"vulture","n":14,"every":0.7,"after":3},{"z":"shadow","n":14,"every":0.86,"after":3},{"z":"shield","n":12,"every":0.86,"after":6},{"z":"frosty","n":12,"every":0.86,"after":9},{"z":"brute","n":6,"every":2.49,"after":5},{"z":"mummy","n":3,"every":2.56,"after":7},{"z":"giant","n":1,"every":7.99,"after":9}]},{"n":73,"groups":[{"z":"walker","n":24,"every":0.53,"after":0},{"z":"runner","n":14,"every":0.69,"after":3},{"z":"knight","n":12,"every":0.84,"after":3},{"z":"blob","n":14,"every":0.84,"after":6},{"z":"ghost","n":13,"every":0.84,"after":9},{"z":"brute","n":6,"every":2.47,"after":5},{"z":"gargoyle","n":17,"every":0.63,"after":4},{"z":"balloon","n":12,"every":0.79,"after":8}],"note":"An air raid! Only towers that hit fliers can help: rockets, wind, lightning, light, arrows and bees."},{"n":74,"groups":[{"z":"walker","n":24,"every":0.52,"after":0},{"z":"bat","n":14,"every":0.67,"after":3},{"z":"ghost","n":14,"every":0.83,"after":3},{"z":"blaze","n":13,"every":0.83,"after":6},{"z":"shaman","n":13,"every":0.83,"after":9},{"z":"brute","n":6,"every":2.44,"after":5},{"z":"mummy","n":4,"every":2.57,"after":7}]},{"n":75,"groups":[{"z":"walker","n":24,"every":0.5,"after":0},{"z":"runner","n":14,"every":0.66,"after":3},{"z":"shadow","n":14,"every":0.81,"after":3},{"z":"ghost","n":13,"every":0.81,"after":6},{"z":"ghost","n":13,"every":0.81,"after":9},{"z":"brute","n":6,"every":2.42,"after":5},{"z":"knight","n":21,"every":0.5,"after":6}],"note":"A crowd of knights!"},{"n":76,"groups":[{"z":"walker","n":24,"every":0.49,"after":0},{"z":"vulture","n":14,"every":0.64,"after":3},{"z":"gargoyle","n":14,"every":0.79,"after":3},{"z":"frosty","n":14,"every":0.79,"after":6},{"z":"spitter","n":13,"every":0.79,"after":9},{"z":"brute","n":6,"every":2.39,"after":5},{"z":"mummy","n":4,"every":2.59,"after":7},{"z":"giant","n":1,"every":8.09,"after":9}]},{"n":77,"groups":[{"z":"walker","n":24,"every":0.48,"after":0},{"z":"runner","n":15,"every":0.62,"after":3},{"z":"bomber","n":13,"every":0.77,"after":3},{"z":"gargoyle","n":14,"every":0.77,"after":6},{"z":"spitter","n":13,"every":0.77,"after":9},{"z":"brute","n":6,"every":2.37,"after":5},{"z":"bat","n":30,"every":0.24,"after":8}],"note":"A rush!"},{"n":78,"groups":[{"z":"walker","n":25,"every":0.47,"after":0},{"z":"bat","n":15,"every":0.61,"after":3},{"z":"shadow","n":14,"every":0.75,"after":3},{"z":"gargoyle","n":14,"every":0.75,"after":6},{"z":"shield","n":14,"every":0.75,"after":9},{"z":"brute","n":6,"every":2.35,"after":5},{"z":"mummy","n":4,"every":2.61,"after":7}]},{"n":79,"groups":[{"z":"walker","n":24,"every":0.46,"after":0},{"z":"runner","n":15,"every":0.59,"after":3},{"z":"shaman","n":13,"every":0.73,"after":3},{"z":"shield","n":14,"every":0.73,"after":6},{"z":"ghost","n":15,"every":0.73,"after":9},{"z":"brute","n":6,"every":2.32,"after":5},{"z":"frosty","n":11,"every":0.64,"after":5},{"z":"blob","n":11,"every":0.64,"after":8}],"note":"An ice wave: fire melts them!"},{"n":80,"groups":[{"z":"walker","n":21,"every":0.54,"after":0},{"z":"vulture","n":12,"every":0.7,"after":3},{"z":"knight","n":12,"every":0.86,"after":3},{"z":"shield","n":12,"every":0.86,"after":6},{"z":"knight","n":11,"every":0.86,"after":9},{"z":"brute","n":6,"every":2.8,"after":5},{"z":"mummy","n":3,"every":3.2,"after":7},{"z":"giant","n":2,"every":10,"after":9},{"z":"dragon","n":1,"every":12,"after":3}],"note":"The Bone Dragon flies in! Fire and poison do nothing to it: rockets, ice, light and lightning. Champion zombies (golden glow): even tougher, worth even more!"},{"n":81,"groups":[{"z":"walker","n":20,"every":0.53,"after":0},{"z":"runner","n":12,"every":0.68,"after":3},{"z":"shadow","n":11,"every":0.84,"after":3},{"z":"blaze","n":10,"every":0.84,"after":6},{"z":"skeleton","n":11,"every":0.84,"after":9},{"z":"brute","n":5,"every":2.77,"after":5}]},{"n":82,"groups":[{"z":"walker","n":20,"every":0.51,"after":0},{"z":"bat","n":12,"every":0.66,"after":3},{"z":"blob","n":10,"every":0.82,"after":3},{"z":"spitter","n":12,"every":0.82,"after":6},{"z":"digger","n":11,"every":0.82,"after":9},{"z":"brute","n":5,"every":2.75,"after":5},{"z":"mummy","n":3,"every":3.23,"after":7}]},{"n":83,"groups":[{"z":"walker","n":21,"every":0.5,"after":0},{"z":"runner","n":12,"every":0.65,"after":3},{"z":"vulture","n":12,"every":0.79,"after":3},{"z":"balloon","n":11,"every":0.79,"after":6},{"z":"ghost","n":12,"every":0.79,"after":9},{"z":"brute","n":5,"every":2.72,"after":5},{"z":"bat","n":15,"every":0.61,"after":4},{"z":"ghost","n":10,"every":0.74,"after":8}],"note":"An air raid! Only towers that hit fliers can help: rockets, wind, lightning, light, arrows and bees."},{"n":84,"groups":[{"z":"walker","n":21,"every":0.48,"after":0},{"z":"vulture","n":13,"every":0.63,"after":3},{"z":"shadow","n":11,"every":0.77,"after":3},{"z":"knight","n":11,"every":0.77,"after":6},{"z":"knight","n":11,"every":0.77,"after":9},{"z":"brute","n":5,"every":2.69,"after":5},{"z":"mummy","n":3,"every":3.27,"after":7},{"z":"giant","n":1,"every":10.2,"after":9}]},{"n":85,"groups":[{"z":"walker","n":21,"every":0.47,"after":0},{"z":"runner","n":13,"every":0.61,"after":3},{"z":"blaze","n":12,"every":0.75,"after":3},{"z":"vulture","n":12,"every":0.75,"after":6},{"z":"shaman","n":11,"every":0.75,"after":9},{"z":"brute","n":5,"every":2.67,"after":5},{"z":"gargoyle","n":18,"every":0.47,"after":6}],"note":"A crowd of gargoyles!"},{"n":86,"groups":[{"z":"walker","n":21,"every":0.45,"after":0},{"z":"bat","n":13,"every":0.59,"after":3},{"z":"skeleton","n":11,"every":0.72,"after":3},{"z":"shaman","n":12,"every":0.72,"after":6},{"z":"gargoyle","n":11,"every":0.72,"after":9},{"z":"brute","n":5,"every":2.64,"after":5},{"z":"mummy","n":3,"every":3.3,"after":7}]},{"n":87,"groups":[{"z":"walker","n":21,"every":0.44,"after":0},{"z":"runner","n":13,"every":0.57,"after":3},{"z":"shadow","n":11,"every":0.7,"after":3},{"z":"blob","n":11,"every":0.7,"after":6},{"z":"balloon","n":11,"every":0.7,"after":9},{"z":"brute","n":6,"every":2.61,"after":5},{"z":"bat","n":26,"every":0.31,"after":8}],"note":"A rush!"},{"n":88,"groups":[{"z":"walker","n":22,"every":0.42,"after":0},{"z":"vulture","n":13,"every":0.55,"after":3},{"z":"frosty","n":11,"every":0.67,"after":3},{"z":"digger","n":13,"every":0.67,"after":6},{"z":"shield","n":11,"every":0.67,"after":9},{"z":"brute","n":6,"every":2.58,"after":5},{"z":"mummy","n":3,"every":3.33,"after":7},{"z":"giant","n":1,"every":10.42,"after":9}]},{"n":89,"groups":[{"z":"walker","n":21,"every":0.41,"after":0},{"z":"runner","n":13,"every":0.53,"after":3},{"z":"shield","n":12,"every":0.65,"after":3},{"z":"bomber","n":11,"every":0.65,"after":6},{"z":"digger","n":11,"every":0.65,"after":9},{"z":"brute","n":6,"every":2.55,"after":5},{"z":"knight","n":9,"every":0.63,"after":5},{"z":"shield","n":9,"every":0.63,"after":8}],"note":"An armour wave: bombs and lightning get through!"},{"n":90,"groups":[{"z":"walker","n":21,"every":0.39,"after":0},{"z":"bat","n":13,"every":0.51,"after":3},{"z":"shadow","n":13,"every":0.62,"after":3},{"z":"shadow","n":13,"every":0.62,"after":6},{"z":"frosty","n":12,"every":0.62,"after":9},{"z":"brute","n":6,"every":2.53,"after":5},{"z":"mummy","n":4,"every":3.37,"after":7},{"z":"colossus","n":1,"every":12,"after":3}],"note":"The Colossus is back, angrier!"},{"n":91,"groups":[{"z":"walker","n":22,"every":0.37,"after":0},{"z":"runner","n":13,"every":0.49,"after":3},{"z":"ghost","n":12,"every":0.6,"after":3},{"z":"vulture","n":12,"every":0.6,"after":6},{"z":"ghost","n":13,"every":0.6,"after":9},{"z":"brute","n":6,"every":2.5,"after":5}]},{"n":92,"groups":[{"z":"walker","n":22,"every":0.36,"after":0},{"z":"vulture","n":13,"every":0.46,"after":3},{"z":"digger","n":12,"every":0.57,"after":3},{"z":"blaze","n":13,"every":0.57,"after":6},{"z":"gargoyle","n":12,"every":0.57,"after":9},{"z":"brute","n":6,"every":2.47,"after":5},{"z":"mummy","n":4,"every":3.4,"after":7},{"z":"giant","n":1,"every":10.64,"after":9}]},{"n":93,"groups":[{"z":"walker","n":22,"every":0.34,"after":0},{"z":"runner","n":13,"every":0.44,"after":3},{"z":"shadow","n":13,"every":0.55,"after":3},{"z":"skeleton","n":12,"every":0.55,"after":6},{"z":"ghost","n":12,"every":0.55,"after":9},{"z":"brute","n":6,"every":2.44,"after":5},{"z":"vulture","n":16,"every":0.64,"after":4},{"z":"balloon","n":11,"every":0.75,"after":8}],"note":"An air raid! Only towers that hit fliers can help: rockets, wind, lightning, light, arrows and bees."},{"n":94,"groups":[{"z":"walker","n":22,"every":0.34,"after":0},{"z":"bat","n":13,"every":0.45,"after":3},{"z":"bomber","n":12,"every":0.55,"after":3},{"z":"spitter","n":12,"every":0.55,"after":6},{"z":"ghost","n":12,"every":0.55,"after":9},{"z":"brute","n":6,"every":2.41,"after":5},{"z":"mummy","n":4,"every":3.44,"after":7}]},{"n":95,"groups":[{"z":"walker","n":22,"every":0.35,"after":0},{"z":"runner","n":13,"every":0.45,"after":3},{"z":"balloon","n":13,"every":0.55,"after":3},{"z":"gargoyle","n":13,"every":0.55,"after":6},{"z":"bomber","n":12,"every":0.55,"after":9},{"z":"brute","n":6,"every":2.38,"after":5},{"z":"vulture","n":19,"every":0.43,"after":6},{"z":"dragon","n":1,"every":12,"after":3}],"note":"The Bone Dragon returns! A crowd of vultures!"},{"n":96,"groups":[{"z":"walker","n":22,"every":0.35,"after":0},{"z":"vulture","n":13,"every":0.45,"after":3},{"z":"shadow","n":12,"every":0.56,"after":3},{"z":"balloon","n":12,"every":0.56,"after":6},{"z":"shadow","n":13,"every":0.56,"after":9},{"z":"brute","n":6,"every":2.35,"after":5},{"z":"mummy","n":4,"every":3.48,"after":7},{"z":"giant","n":2,"every":10.87,"after":9}]},{"n":97,"groups":[{"z":"walker","n":22,"every":0.35,"after":0},{"z":"runner","n":13,"every":0.45,"after":3},{"z":"knight","n":13,"every":0.56,"after":3},{"z":"gargoyle","n":12,"every":0.56,"after":6},{"z":"shield","n":12,"every":0.56,"after":9},{"z":"brute","n":6,"every":2.32,"after":5},{"z":"bat","n":27,"every":0.33,"after":8}],"note":"A rush!"},{"n":98,"groups":[{"z":"walker","n":22,"every":0.35,"after":0},{"z":"bat","n":14,"every":0.46,"after":3},{"z":"ghost","n":12,"every":0.56,"after":3},{"z":"shadow","n":13,"every":0.56,"after":6},{"z":"frosty","n":13,"every":0.56,"after":9},{"z":"brute","n":6,"every":2.29,"after":5},{"z":"mummy","n":4,"every":3.52,"after":7}]},{"n":99,"groups":[{"z":"walker","n":22,"every":0.35,"after":0},{"z":"runner","n":14,"every":0.46,"after":3},{"z":"shadow","n":12,"every":0.57,"after":3},{"z":"knight","n":11,"every":0.57,"after":6},{"z":"vulture","n":12,"every":0.57,"after":9},{"z":"brute","n":6,"every":2.25,"after":5},{"z":"shadow","n":6,"every":0.66,"after":5},{"z":"ghost","n":6,"every":0.66,"after":8},{"z":"skeleton","n":6,"every":0.66,"after":11}],"note":"A spirit wave: light hurts them most!"},{"n":100,"groups":[{"z":"walker","n":23,"every":0.36,"after":0},{"z":"vulture","n":14,"every":0.46,"after":3},{"z":"gargoyle","n":12,"every":0.57,"after":3},{"z":"skeleton","n":12,"every":0.57,"after":6},{"z":"skeleton","n":12,"every":0.57,"after":9},{"z":"brute","n":6,"every":2.22,"after":5},{"z":"mummy","n":4,"every":3.56,"after":7},{"z":"giant","n":2,"every":11.11,"after":9},{"z":"overlord","n":1,"every":12,"after":3}],"note":"The Zombie Overlord. The last round!"}];
@@ -4414,6 +4523,9 @@ if (rec.settings.auto == null) rec.settings.auto = true;
 if (rec.settings.autoStart == null) rec.settings.autoStart = true;
 if (!rec.settings.quality) rec.settings.quality = 'auto';
 if (!CC.WEAPONS[rec.weapon]) rec.weapon = 'blaster';
+// the player's look: a skin (crew, dino, Getty) and a colour ('' for the skin's own, a palette hex or 'rainbow')
+if (!CCView.SKINS[rec.skin]) rec.skin = 'crew';
+if (typeof rec.color !== 'string' || (rec.color && !CCView.okColour(rec.color))) rec.color = '';
 if (!CC.DIFFS[rec.diff]) rec.diff = 'medium';
 function totals() {
   let done = 0, stars = 0, best = 0;
@@ -4481,7 +4593,7 @@ function freshState(mapId, diff, crew, saved) {
 function startGame(mode, opts) {
   G.mapId = opts.mapId; G.diff = opts.diff; G.mode = mode; G.over = false; G.paused = false; G.acc = 0; G.tick = 0; G.prev.clear(); G.pending = []; G.remote = {};
   G.build = null; G.sel = 0; G.queued = {}; G.speed = 1; G.snapT = 0;
-  G.crew = opts.crew || [{ id: 'me', name: playerName(), slot: 0, weapon: rec.weapon }];
+  G.crew = opts.crew || [meEntry('me')];
   rec.last = opts.mapId; writeRecords();
   if (mode === 'client') {
     const map = CC.makeMap(mapDef(opts.mapId));
@@ -4625,7 +4737,7 @@ function worldNow(now) {
     const s = G.s, a = Math.min(1, G.acc / CC.TICK);
     return {
       local: G.me, selected: G.sel,
-      players: s.players.map((p) => ({ id: p.id, slot: p.slot, name: p.name, x: p.x, z: p.z, rot: p.rot, hp: p.hp, weapon: p.weapon, wlvl: p.wlvl, tier: p.st.tier, down: p.down, act: p.actT > 0 ? p.act : '', moving: p.moving || (p.id !== G.me && remoteMoving(p)) })),
+      players: s.players.map((p) => ({ id: p.id, slot: p.slot, name: p.name, skin: crewInfo(p.id).skin, color: crewInfo(p.id).color, x: p.x, z: p.z, rot: p.rot, hp: p.hp, weapon: p.weapon, wlvl: p.wlvl, tier: p.st.tier, down: p.down, act: p.actT > 0 ? p.act : '', moving: p.moving || (p.id !== G.me && remoteMoving(p)) })),
       zombies: s.zombies.map((zb) => { const q = G.prev.get(zb.id); return { id: zb.id, type: zb.type, x: q ? q[0] + (zb.x - q[0]) * a : zb.x, z: q ? q[1] + (zb.z - q[1]) * a : zb.z, rot: zb.rot, hpPct: zb.hp / zb.max * 100, flags: CC.zFlags(zb) }; }),
       towers: s.towers.map((t) => ({ id: t.id, type: t.type, tx: t.tx, tz: t.tz, a: t.a, b: t.b, rot: t.rot, stun: t.stun > 0, hp: t.hp, max: t.st.kind === 'wall' ? t.st.hp : t.st.kind === 'trap' ? t.st.spikes : 0, spikes: t.spikes, mode: t.mode }))
     };
@@ -4644,8 +4756,8 @@ function worldNow(now) {
   if (a) for (const q of a.s.p) pmap.set(q[0], q);
   if (b) for (const q of b.s.p) {
     const info = crewInfo(q[0]), o = pmap.get(q[0]) || q, tier = Math.min(4, Math.floor(q[9] / 5));
-    if (q[0] === G.me) { const me = G.meP; players.push({ id: q[0], slot: info.slot, name: info.name, x: me.x, z: me.z, rot: q[6] === 'fire' ? q[3] : me.rot, hp: q[4], weapon: q[11], wlvl: q[9], tier: tier, down: q[5], act: q[6], moving: me.moving }); }
-    else players.push({ id: q[0], slot: info.slot, name: info.name, x: o[1] + (q[1] - o[1]) * k, z: o[2] + (q[2] - o[2]) * k, rot: q[3], hp: q[4], weapon: q[11], wlvl: q[9], tier: tier, down: q[5], act: q[6], moving: Math.hypot(q[1] - o[1], q[2] - o[2]) > 0.02 });
+    if (q[0] === G.me) { const me = G.meP; players.push({ id: q[0], slot: info.slot, name: info.name, skin: info.skin, color: info.color, x: me.x, z: me.z, rot: q[6] === 'fire' ? q[3] : me.rot, hp: q[4], weapon: q[11], wlvl: q[9], tier: tier, down: q[5], act: q[6], moving: me.moving }); }
+    else players.push({ id: q[0], slot: info.slot, name: info.name, skin: info.skin, color: info.color, x: o[1] + (q[1] - o[1]) * k, z: o[2] + (q[2] - o[2]) * k, rot: q[3], hp: q[4], weapon: q[11], wlvl: q[9], tier: tier, down: q[5], act: q[6], moving: Math.hypot(q[1] - o[1], q[2] - o[2]) > 0.02 });
   }
   return { local: G.me, selected: G.sel, players: players, zombies: zs, towers: Array.from(G.mirror.towers.values()) };
 }
@@ -4787,7 +4899,7 @@ function updateHud(force) {
   const crewKey = v.players.map((p) => p.id + ':' + Math.round(p.hp / 10) + ':' + (p.down > 0 ? 1 : 0) + ':' + p.wlvl).join('|');
   if (G.crew.length > 1 && hudCache.crew !== crewKey) {
     hudCache.crew = crewKey;
-    $('#crewHud').innerHTML = v.players.map((p) => { const c = G.crew.find((q) => q.id === p.id) || { name: '?', slot: 0 }; return '<span><i style="background:' + crewColour(c.slot) + '"></i>' + escapeHtml(c.name) + ' ' + CC.WEAPONS[p.weapon].icon + p.wlvl + (p.down > 0 ? ' 💫' : '<u><em style="width:' + Math.max(0, p.hp) + '%"></em></u>') + '</span>'; }).join('');
+    $('#crewHud').innerHTML = v.players.map((p) => { const c = G.crew.find((q) => q.id === p.id) || { name: '?', slot: 0 }; return '<span><i style="background:' + crewColour(c) + '"></i>' + escapeHtml(c.name) + ' ' + CC.WEAPONS[p.weapon].icon + p.wlvl + (p.down > 0 ? ' 💫' : '<u><em style="width:' + Math.max(0, p.hp) + '%"></em></u>') + '</span>'; }).join('');
   } else if (G.crew.length <= 1 && hudCache.crew !== '') { hudCache.crew = ''; $('#crewHud').innerHTML = ''; }
   // the start button and the banner between rounds
   const waiting = v.wave[0] === 'wait' && !G.over;
@@ -5127,6 +5239,26 @@ function openBook(from) {
   Sound.sfx.click();
 }
 function closeBook() { if (G.bookFrom === 'pause' && G.mode !== 'menu') showScreen('pause'); else goHome(); Sound.sfx.click(); }
+// the look picker: the skins, then a swatch for the skin's own colour, the palette and a rainbow (its colour keeps
+// changing as you play)
+function renderLook(box) {
+  const me = G.crew.find((c) => c.id === G.me), slot = me ? me.slot : 0, sk = rec.skin;
+  const sw = (c, label) => '<button class="swatch' + (c === rec.color ? ' on' : '') + '" data-colour="' + c + '" style="background:' + CCView.lookCss({ slot: slot, skin: sk, color: c }) + '" aria-label="' + label + '" title="' + label + '"></button>';
+  box.innerHTML = '<div class="choices">' + CCView.SKIN_ORDER.map((k) => '<button class="choice' + (k === sk ? ' on' : '') + '" data-skin="' + k + '"><i aria-hidden="true">' + CCView.SKINS[k].icon + '</i><b>' + CCView.SKINS[k].name + '</b></button>').join('') + '</div>' +
+    '<div class="swatches">' + sw('', 'Its own colour') + CCView.PALETTE.map((c) => sw(c, 'Colour #' + c)).join('') + sw('rainbow', 'Rainbow: the colour keeps changing') + '</div>';
+}
+function setLook(skin, color) {
+  rec.skin = goodSkin(skin, rec.skin); rec.color = goodColour(color, rec.color); writeRecords();
+  const c = G.crew.find((q) => q.id === G.me); if (c) { c.skin = rec.skin; c.color = rec.color; }
+  if (G.lobbyRole === 'host' || G.mode === 'host') lobbyBroadcast(); else if (G.lobbyRole === 'client' || G.mode === 'client') CCNet.send({ t: 'look', skin: rec.skin, color: rec.color });
+  for (const id of ['lookPick', 'lobbyLook', 'pauseLook']) { const b = $('#' + id); if (b.offsetParent !== null) renderLook(b); }
+  if (G.mode === 'menu' && G.lobbyRole) renderLobby();
+  Sound.sfx.click();
+}
+for (const id of ['lookPick', 'lobbyLook', 'pauseLook']) $('#' + id).addEventListener('click', (e) => {
+  const b = e.target.closest('[data-skin], [data-colour]'); if (!b) return;
+  if (b.dataset.skin) setLook(b.dataset.skin, rec.color); else setLook(rec.skin, b.dataset.colour);
+});
 // a map's setup: how hard, which weapon, start or carry on
 function setup(id) {
   G.setupMap = id;
@@ -5136,6 +5268,7 @@ function setup(id) {
   choiceButtons($('#diffPick'), diffItems(), rec.diff, 'diff');
   choiceButtons($('#weaponPick'), weaponItems(), rec.weapon, 'weapon');
   $('#weaponTip').textContent = weaponTip(rec.weapon);
+  renderLook($('#lookPick'));
   const cont = sv && !sv.crew && !(sv.lives <= 0);
   $('#setupCont').hidden = !cont;
   if (cont) $('#setupCont').textContent = 'Carry on: round ' + (sv.round + 1) + ' (' + CC.DIFFS[sv.diff].name + ', ' + CC.WEAPONS[(sv.players[0] || {}).weapon || 'blaster'].icon + ')';
@@ -5146,7 +5279,7 @@ async function goPlay(id, carryOn) {
   if (!(await ensureView())) return;
   Sound.init();
   const sv = carryOn ? rec.saves[id] : null;
-  startGame('solo', { mapId: id, diff: sv ? sv.diff : rec.diff, crew: [{ id: 'me', name: playerName(), slot: 0, weapon: rec.weapon }], save: sv });
+  startGame('solo', { mapId: id, diff: sv ? sv.diff : rec.diff, crew: [meEntry('me')], save: sv });
 }
 function pause() {
   if (G.mode === 'menu' || G.over) return;
@@ -5154,6 +5287,7 @@ function pause() {
   const v = view();
   $('#pauseInfo').textContent = mapDef(G.mapId).name + ', ' + CC.DIFFS[G.diff].name + ': round ' + Math.max(1, v.round) + ', ' + v.lives + ' lives.' + (G.mode === 'solo' ? ' Leaving saves the game as it was when the last round ended.' : ' The game keeps going for your crew!');
   $('#restartBtn').hidden = G.mode === 'client';
+  renderLook($('#pauseLook'));
   $('#quitBtn').textContent = G.mode === 'client' ? 'Leave the game' : 'Save and leave';
   showScreen('pause');
 }
@@ -5198,7 +5332,7 @@ function retryRound() {
   const sv = rec.saves[G.mapId];
   if (!sv) return;
   if (G.mode === 'host') { const s = freshState(G.mapId, sv.diff, G.crew, sv); CCNet.broadcast({ t: 'start', map: G.mapId, diff: sv.diff, crew: G.crew, full: CC.fullState(s) }); startGame('host', { mapId: G.mapId, diff: sv.diff, crew: G.crew, state: s }); }
-  else startGame('solo', { mapId: G.mapId, diff: sv.diff, crew: [{ id: 'me', name: playerName(), slot: 0, weapon: rec.weapon }], save: sv });
+  else startGame('solo', { mapId: G.mapId, diff: sv.diff, crew: [meEntry('me')], save: sv });
 }
 
 /* ================= playing with friends ================= */
@@ -5207,20 +5341,24 @@ function crewScreen() {
   $('#crewStatus').textContent = ''; $('#crewStatus').classList.remove('bad');
   showScreen('crew');
 }
+// this player as a crew member: name, slot, weapon and look
+function meEntry(id) { return { id: id, name: playerName(), slot: 0, weapon: rec.weapon, skin: rec.skin, color: rec.color }; }
+const goodSkin = (k, was) => (CCView.SKINS[k] ? k : was || 'crew');
+const goodColour = (c, was) => (c === '' || CCView.okColour(c) ? c : was || '');
 function saveName() { const v = $('#nameIn').value.trim().slice(0, 10); rec.name = v || rec.name || 'Player'; writeRecords(); }
-const crewColour = (slot) => '#' + CCView.CREW[slot % 4].shirt.toString(16).padStart(6, '0');
+const crewColour = (c) => CCView.lookCss(c);
 async function hostGame(local) {
   saveName();
   status('Opening a room…');
   try {
-    G.me = 'host'; G.crew = [{ id: 'host', name: playerName(), slot: 0, weapon: rec.weapon }];
+    G.me = 'host'; G.crew = [meEntry('host')];
     G.lobbyMap = rec.last && mapDef(rec.last) ? rec.last : 'meadow'; G.lobbyDiff = rec.diff;
     const r = await CCNet.host({ local: local }, {
       join: (id, hello) => {
         const used = new Set(G.crew.map((c) => c.slot));
         if (G.crew.length >= 4) { CCNet.sendTo(id, { t: 'full' }); CCNet.drop(id); return; }
         let slot = 1; while (used.has(slot)) slot++;
-        const c = { id: id, name: String((hello && hello.name) || 'Friend').slice(0, 10), slot: slot, weapon: CC.WEAPONS[hello && hello.weapon] ? hello.weapon : 'blaster' };
+        const c = { id: id, name: String((hello && hello.name) || 'Friend').slice(0, 10), slot: slot, weapon: CC.WEAPONS[hello && hello.weapon] ? hello.weapon : 'blaster', skin: goodSkin(hello && hello.skin), color: goodColour(hello && hello.color) };
         G.crew.push(c);
         CCNet.sendTo(id, { t: 'welcome', you: id, crew: G.crew, map: G.lobbyMap, diff: G.lobbyDiff, host: playerName() });
         if (G.mode === 'host' && G.s) {
@@ -5248,6 +5386,10 @@ async function hostGame(local) {
         } else if (d.t === 'weapon' && CC.WEAPONS[d.w]) {
           const c = G.crew.find((q) => q.id === id);
           if (c && G.mode === 'menu') { c.weapon = d.w; lobbyBroadcast(); }
+        } else if (d.t === 'look') {
+          // a new skin or colour: any time, in the lobby or the game
+          const c = G.crew.find((q) => q.id === id);
+          if (c) { c.skin = goodSkin(d.skin, c.skin); c.color = goodColour(d.color, c.color); lobbyBroadcast(); }
         }
       }
     });
@@ -5266,7 +5408,7 @@ async function joinGame(code, local) {
   if (!/^[A-Z]{4}$/.test(code)) { status('Type the 4-letter code from the host.', true); return; }
   status('Joining ' + code + '…');
   try {
-    const r = await CCNet.join(code, { local: local, hello: { name: playerName(), weapon: rec.weapon } }, {
+    const r = await CCNet.join(code, { local: local, hello: { name: playerName(), weapon: rec.weapon, skin: rec.skin, color: rec.color } }, {
       msg: (d) => clientMsg(d),
       lost: () => { if (G.mode !== 'menu' || G.lobbyRole === 'client') { toast('The host left the game.', 'oops', 3000); G.lobbyRole = ''; goHome(); } }
     });
@@ -5300,13 +5442,14 @@ function renderLobby() {
   $('#lobbyTitle').textContent = host ? 'Your crew' : 'Crew of ' + (G.hostName || 'the host');
   $('#lobbyCodeLead').textContent = host ? 'Tell your crew this code:' : 'You joined:';
   $('#lobbyCode').textContent = G.code || '----';
-  $('#crewList').innerHTML = G.crew.map((c) => '<div><i style="background:' + crewColour(c.slot) + '"></i>' + escapeHtml(c.name) + ' <em aria-label="' + CC.WEAPONS[c.weapon || 'blaster'].name + '">' + CC.WEAPONS[c.weapon || 'blaster'].icon + '</em><small>' + (c.slot === 0 ? 'host' : c.id === G.me ? 'you' : '') + '</small></div>').join('');
+  $('#crewList').innerHTML = G.crew.map((c) => '<div><i style="background:' + crewColour(c) + '"></i>' + CCView.SKINS[goodSkin(c.skin)].icon + ' ' + escapeHtml(c.name) + ' <em aria-label="' + CC.WEAPONS[c.weapon || 'blaster'].name + '">' + CC.WEAPONS[c.weapon || 'blaster'].icon + '</em><small>' + (c.slot === 0 ? 'host' : c.id === G.me ? 'you' : '') + '</small></div>').join('');
   $('#pickName').textContent = d.name + ' (' + d.tier + ')';
   $('#pickPrev').hidden = $('#pickNext').hidden = !host;
   choiceButtons($('#lobbyDiff'), diffItems(), G.lobbyDiff || 'medium', 'ldiff');
   $$('#lobbyDiff .choice').forEach((b) => { b.disabled = !host; });
   const mine = (G.crew.find((c) => c.id === G.me) || {}).weapon || rec.weapon;
   choiceButtons($('#lobbyWeapon'), weaponItems(), mine, 'lweapon');
+  renderLook($('#lobbyLook'));
   $('#lobbyStart').hidden = !host;
   const sv = rec.saves[G.lobbyMap];
   $('#lobbyCont').hidden = !host || !sv || sv.lives <= 0;
@@ -5363,7 +5506,7 @@ $('#lobbyLeave').addEventListener('click', () => { CCNet.close(); G.lobbyRole = 
 $('#resumeBtn').addEventListener('click', resume);
 $('#restartBtn').addEventListener('click', () => {
   if (G.mode === 'host') { const s = freshState(G.mapId, G.diff, G.crew, null); CCNet.broadcast({ t: 'start', map: G.mapId, diff: G.diff, crew: G.crew, full: CC.fullState(s) }); startGame('host', { mapId: G.mapId, diff: G.diff, crew: G.crew, state: s }); }
-  else startGame('solo', { mapId: G.mapId, diff: G.diff, crew: [{ id: 'me', name: playerName(), slot: 0, weapon: rec.weapon }] });
+  else startGame('solo', { mapId: G.mapId, diff: G.diff, crew: [meEntry('me')] });
 });
 $('#quitBtn').addEventListener('click', () => { if (G.mode === 'host' || G.mode === 'client') { CCNet.close(); G.lobbyRole = ''; } goHome(); });
 $('#resMore').addEventListener('click', keepGoing);
@@ -5418,7 +5561,7 @@ window.__castle = {
   play: async (id, diff, weapon, bot) => {
     if (!(await ensureView())) return 'no 3D';
     if (diff) rec.diff = diff; if (weapon) rec.weapon = weapon;
-    startGame('solo', { mapId: id || 'meadow', diff: rec.diff, crew: [{ id: 'me', name: playerName(), slot: 0, weapon: rec.weapon }] });
+    startGame('solo', { mapId: id || 'meadow', diff: rec.diff, crew: [meEntry('me')] });
     if (bot) G.bot = CCBot.make(bot === true ? {} : bot);
     return G.mode;
   },
