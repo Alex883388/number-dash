@@ -1,7 +1,7 @@
 // Number Arcade offline cache (the home page and every game). Everything is served from the cache first, and refreshed in the
 // background, so the game opens instantly (even with no internet) and picks up a new version
-// on the next launch. The build replaces 8b74034909 with a hash of the page.
-const CACHE = 'number-dash-8b74034909';
+// on the next launch. The build replaces c2b84e83bb with a hash of the page.
+const CACHE = 'number-dash-c2b84e83bb';
 const CORE = ['./', './index.html', './dash/', './dash/index.html', './ladder/', './ladder/index.html', './pair/', './pair/index.html', './pop/', './pop/index.html', './spell/', './spell/index.html', './quest/', './quest/index.html', './memory/', './memory/index.html', './robot/', './robot/index.html', './tycoon/', './tycoon/index.html', './mech/', './mech/index.html', './castle/', './castle/index.html', './family/', './family/index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {

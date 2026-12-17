@@ -3113,14 +3113,31 @@ const CCView = (function () {
         putRoll(xo, wy, wz, Math.sin(t * 7 + s * 2.3) * 0.3 - inn * 0.25 * box.e, xo, wy - 0.06, wz, 0.032, 0.12, 0.024, cl[0]);
       }
     },
-    // the red sword: a long red blade with a pale edge, a gold guard and a dark grip (golden blade at the top tier)
+    // the red sword, a big knightly sword all in red: a silver pommel, a grip striped red and black with a red
+    // collar, a winged guard (each wing hooks back to a silver tip with a little cross) round a shield with a white
+    // cross, a broad base with slots cut through it, then a long blade with a pale fuller that narrows to a point.
+    // Held flat, pointing ahead; golden at the top tier. b(): a piece at (x, y, z) beside the hand, swung with it
     sword: (a, g, tc) => {
-      const sa = a ? -0.9 + Math.sin(time * 40) * 0.5 : 0;
-      putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.5, 0.24, 0.06, 0.06, 0.16, 0x3e2723);
-      putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.5, 0.34, 0.26, 0.05, 0.05, COL.gold);
-      putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.5, 0.66, 0.08, 0.035, 0.6, g ? COL.gold : 0xd50000);
-      putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.52, 0.66, 0.03, 0.02, 0.58, g ? 0xfff59d : 0xff8a80);
-      if (tc) putSwing(0.22, 0.5, 0.24, sa, 0.22, 0.5, 0.97, 0.05, 0.05, 0.06, tc);
+      const sa = a ? -0.9 + Math.sin(time * 40) * 0.5 : 0, b = (x, y, z, w, h, d, c) => putSwing(0.22, 0.5, 0.24, sa, 0.22 + x, 0.5 + y, z, w, h, d, c);
+      const blade = g ? COL.gold : 0xd50000, base = g ? COL.goldDark : 0xb71c1c, guard = g ? COL.goldDark : 0x8e0000, shine = g ? 0xfff59d : 0xff6e6e, cut = 0x3b0000, silver = 0xd7dde2;
+      // pommel and grip
+      b(0, 0, 0.06, 0.075, 0.075, 0.06, silver); b(0, 0, 0.1, 0.06, 0.06, 0.025, 0xd32f2f);
+      b(0, 0, 0.13, 0.05, 0.05, 0.04, 0xd32f2f); b(0, 0, 0.2, 0.045, 0.045, 0.1, 0x212121); b(0, 0, 0.265, 0.065, 0.065, 0.035, 0xd32f2f);
+      // the guard: a block round the shield, wings out to each side that hook back to silver tips
+      b(0, 0, 0.31, 0.15, 0.06, 0.07, guard);
+      for (const s of [-1, 1]) {
+        b(s * 0.11, 0, 0.315, 0.08, 0.045, 0.04, guard); b(s * 0.155, 0, 0.285, 0.035, 0.045, 0.07, guard); b(s * 0.155, 0, 0.345, 0.03, 0.04, 0.03, guard);
+        b(s * 0.155, 0, 0.24, 0.05, 0.045, 0.03, silver); b(s * 0.155, 0.024, 0.24, 0.026, 0.005, 0.006, 0x263238); b(s * 0.155, 0.024, 0.24, 0.006, 0.005, 0.022, 0x263238);
+      }
+      // the shield on the guard: red with a white cross
+      b(0, 0.032, 0.31, 0.075, 0.008, 0.06, 0xd50000); b(0, 0.037, 0.31, 0.06, 0.006, 0.012, 0xffffff); b(0, 0.037, 0.31, 0.012, 0.006, 0.05, 0xffffff);
+      // the broad base with its slots, then the blade, its pale fuller, and the point
+      b(0, 0, 0.45, 0.15, 0.045, 0.2, base);
+      for (const [x, z] of [[-0.035, 0.4], [0.035, 0.4], [-0.025, 0.48], [0.025, 0.48]]) b(x, 0.023, z, 0.022, 0.004, 0.045, cut);
+      b(0, 0, 0.76, 0.115, 0.035, 0.42, blade);
+      b(0, 0.018, 0.74, 0.03, 0.004, 0.4, shine);
+      b(0, 0, 1.0, 0.085, 0.035, 0.06, blade); b(0, 0, 1.05, 0.05, 0.03, 0.04, blade); b(0, 0, 1.08, 0.02, 0.025, 0.025, blade);
+      if (tc) b(0, 0.01, 1.06, 0.05, 0.05, 0.06, tc);
     },
     hammer: (a, g, tc) => { putSwing(0.22, 0.55, 0.2, a, 0.22, 0.75, 0.2, 0.06, 0.5, 0.06, COL.wood); putSwing(0.22, 0.55, 0.2, a, 0.22, 1.0, 0.2, 0.28, 0.16, 0.16, g ? COL.gold : 0x7b8794); if (tc) putSwing(0.22, 0.55, 0.2, a, 0.22, 1.0, 0.2, 0.3, 0.05, 0.18, tc); },
     scatter: (a, g, tc) => { put(0.2, 0.52, 0.3, 0.16, 0.12, 0.32, g ? COL.gold : 0x8d5a2b); put(0.16, 0.56, 0.5, 0.05, 0.05, 0.16, tc || 0x444b55); put(0.24, 0.56, 0.5, 0.05, 0.05, 0.16, tc || 0x444b55); },
@@ -3136,7 +3153,7 @@ const CCView = (function () {
   const fistOf = (tier) => (tier >= 4 ? 0.25 : tier ? 0.18 : 0.165);
   // where a weapon of a higher tier glows: [x, y, z] by the player, or for wrapped fists (which move) one spot on the
   // knuckles of each fist, wherever the pose has them
-  const TIP = { sword: [0.22, 0.5, 0.97], blaster: [0.2, 0.55, 0.6], scatter: [0.2, 0.56, 0.6], flamer: [0.2, 0.5, 0.57], crossbow: [0.2, 0.57, 0.6], frost: [0.22, 0.58, 0.52], bomb: [0.2, 0.55, 0.54], lightning: [0.22, 1.0, 0.25],
+  const TIP = { sword: [0.22, 0.51, 1.06], blaster: [0.2, 0.55, 0.6], scatter: [0.2, 0.56, 0.6], flamer: [0.2, 0.5, 0.57], crossbow: [0.2, 0.57, 0.6], frost: [0.22, 0.58, 0.52], bomb: [0.2, 0.55, 0.54], lightning: [0.22, 1.0, 0.25],
     punch: (box, tier) => (box ? [0, 1].map((s) => { const d = box.len[s] + fistOf(tier) * 1.02, an = box.a[s]; return [s ? 0.27 : -0.27, 0.66 - d * Math.cos(an), -d * Math.sin(an)]; }) : null) };
   // a fighter holds both fists up by the chin and jabs as each punch lands (a swing event): left, then right, then
   // left. The snapshot's 'fire' with no punch seen holds a jab out. Gives each arm's angle and length, the jab's hand
